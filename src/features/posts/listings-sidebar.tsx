@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, ChevronDown, House } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, House, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 
 import { SocialLinks } from '@/components/layout/social-links';
@@ -41,6 +41,63 @@ function sortOptions(options: string[]) {
   return [...options].sort((a, b) => Number(b) - Number(a));
 }
 
+function CategoryTreeNode({
+  category,
+  depth,
+  activeId,
+  pathIds,
+  onSelectCategory,
+}: {
+  category: Category;
+  depth: number;
+  activeId: string | null;
+  pathIds: ReadonlySet<string>;
+  onSelectCategory: (categoryId: string) => void;
+}) {
+  const active = category._id === activeId;
+  const children = category.subCategories ?? [];
+  const hasChildren = children.length > 0;
+  const expanded = hasChildren && pathIds.has(category._id);
+
+  return (
+    <li className={cn('listings-category__item', active && 'listings-category__item--active')}>
+      <button
+        type="button"
+        className={cn(
+          depth === 0 ? 'listings-category__details' : 'listings-category__subitem',
+          depth > 0 && active && 'listings-category__subitem--active',
+        )}
+        aria-current={active ? 'true' : undefined}
+        onClick={() => onSelectCategory(category._id)}
+      >
+        {depth === 0 ? <House size={16} aria-hidden="true" /> : null}
+        <span>{category.title}</span>
+        {hasChildren ? (
+          <ChevronLeft
+            size={13}
+            className={cn('listings-category__chevron', expanded && 'listings-category__chevron--open')}
+            aria-hidden="true"
+          />
+        ) : null}
+      </button>
+      {expanded ? (
+        <ul className="listings-category__sublist">
+          {children.map((child) => (
+            <CategoryTreeNode
+              key={child._id}
+              category={child}
+              depth={depth + 1}
+              activeId={activeId}
+              pathIds={pathIds}
+              onSelectCategory={onSelectCategory}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
 function CategoryNav({
   categories,
   categoriesLoading,
@@ -59,10 +116,12 @@ function CategoryNav({
 >) {
   const location: CategoryLocation | null =
     categoryId && categories ? locateCategory(categories, categoryId) : null;
+  const activeId = location?.selected._id ?? null;
+  const pathIds = new Set(location?.path.map((category) => category._id) ?? []);
 
   return (
     <div className="listings-sidebar__category">
-      <span className="listings-sidebar__category-title">دسته ها</span>
+      <span className="listings-sidebar__category-title">دسته‌بندی‌ها</span>
       {categoriesLoading ? (
         <div className="listings-sidebar__category-skeleton" aria-hidden="true">
           {Array.from({ length: 6 }, (_, index) => (
@@ -73,61 +132,28 @@ function CategoryNav({
         <ErrorState compact message="دریافت دسته‌بندی‌ها انجام نشد." onRetry={onRetryCategories} />
       ) : categories?.length ? (
         <ul className="listings-category-list">
-          {!location ? (
-            categories.map((category) => (
-              <li key={category._id} className="listings-category__item">
-                <button
-                  type="button"
-                  className="listings-category__details"
-                  onClick={() => onSelectCategory(category._id)}
-                >
-                  <House size={16} aria-hidden="true" />
-                  <span>{category.title}</span>
-                </button>
-              </li>
-            ))
-          ) : (
-            <>
-              <li>
-                <button
-                  type="button"
-                  className="listings-category__all"
-                  onClick={() => onSelectCategory(null)}
-                >
-                  <ArrowRight size={16} aria-hidden="true" />
-                  <span>همه آگهی ها</span>
-                </button>
-              </li>
-              <li className="listings-category__item listings-category__item--active">
-                <button
-                  type="button"
-                  className="listings-category__details"
-                  onClick={() => onSelectCategory(location.section._id)}
-                >
-                  <House size={16} aria-hidden="true" />
-                  <span>{location.section.title}</span>
-                </button>
-                {location.children.length ? (
-                  <ul className="listings-category__sublist">
-                    {location.children.map((child) => (
-                      <li key={child._id}>
-                        <button
-                          type="button"
-                          className={cn(
-                            'listings-category__subitem',
-                            child._id === location.selected._id && 'listings-category__subitem--active',
-                          )}
-                          onClick={() => onSelectCategory(child._id)}
-                        >
-                          {child.title}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            </>
-          )}
+          {location ? (
+            <li>
+              <button
+                type="button"
+                className="listings-category__all"
+                onClick={() => onSelectCategory(null)}
+              >
+                <ArrowRight size={16} aria-hidden="true" />
+                <span>همه آگهی‌ها</span>
+              </button>
+            </li>
+          ) : null}
+          {(location ? [location.root] : categories).map((category) => (
+            <CategoryTreeNode
+              key={category._id}
+              category={category}
+              depth={0}
+              activeId={activeId}
+              pathIds={pathIds}
+              onSelectCategory={onSelectCategory}
+            />
+          ))}
         </ul>
       ) : (
         <p className="listings-sidebar__empty">دسته‌بندی‌ای ثبت نشده است.</p>
@@ -210,11 +236,17 @@ export function ListingsSidebar(props: ListingsSidebarProps) {
       <CategoryNav {...props} />
 
       <div className="listings-sidebar__filters">
-        {hasActiveFilters ? (
-          <button type="button" className="listings-sidebar__reset" onClick={onResetFilters}>
-            حذف همه فیلترها
-          </button>
-        ) : null}
+        <div className="listings-sidebar__filters-head">
+          <span className="listings-sidebar__filters-title">
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            فیلترها
+          </span>
+          {hasActiveFilters ? (
+            <button type="button" className="listings-sidebar__reset" onClick={onResetFilters}>
+              حذف همه
+            </button>
+          ) : null}
+        </div>
 
         {filters.map((filter) => (
           <FilterControl
@@ -239,7 +271,7 @@ export function ListingsSidebar(props: ListingsSidebarProps) {
                   value={minPrice}
                   onChange={(event) => onMinPriceChange(event.target.value)}
                 >
-                  <option value="default">مثال 750,000</option>
+                  <option value="default">بدون محدودیت</option>
                   {PRICE_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -257,7 +289,7 @@ export function ListingsSidebar(props: ListingsSidebarProps) {
                   value={maxPrice}
                   onChange={(event) => onMaxPriceChange(event.target.value)}
                 >
-                  <option value="default">مثال 750,000</option>
+                  <option value="default">بدون محدودیت</option>
                   {PRICE_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}

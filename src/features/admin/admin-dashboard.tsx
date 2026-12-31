@@ -1,6 +1,15 @@
 'use client';
 
 import { useQueries } from '@tanstack/react-query';
+import {
+  CheckCircle2,
+  Clock3,
+  FileText,
+  Newspaper,
+  Users,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import { ErrorState, Skeleton } from '@/components/ui/states';
@@ -8,6 +17,7 @@ import { useAdminDashboard, useAdminUsers } from '@/features/admin/api';
 import { useAuthStore } from '@/features/auth/store';
 import { getPost, useAllPosts } from '@/features/posts/api';
 import { formatNumber, postStatusMeta } from '@/lib/utils/format';
+import type { PostStatus } from '@/types/api';
 
 function DashboardSkeleton() {
   return (
@@ -24,6 +34,12 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+const STATUS_ITEMS: Array<{ key: PostStatus; icon: LucideIcon }> = [
+  { key: 'published', icon: CheckCircle2 },
+  { key: 'pending', icon: Clock3 },
+  { key: 'rejected', icon: XCircle },
+];
 
 export function AdminDashboard() {
   const dashboard = useAdminDashboard();
@@ -46,26 +62,63 @@ export function AdminDashboard() {
   }
 
   const stats = dashboard.data;
-  const boxes = [
-    { label: 'مجموع مقالات', value: stats.articles, image: '/images/main/articles.png' },
-    { label: 'مجموع آگهی ها', value: stats.posts, image: '/images/main/posts.png' },
-    { label: 'مجموع کاربران', value: stats.users, image: '/images/main/users.png' },
+  const boxes: Array<{ label: string; value: number; icon: LucideIcon; tone: 'brand' | 'forest' | 'gold' }> = [
+    { label: 'مجموع مقالات', value: stats.articles, icon: Newspaper, tone: 'gold' },
+    { label: 'مجموع آگهی‌ها', value: stats.posts, icon: FileText, tone: 'brand' },
+    { label: 'مجموع کاربران', value: stats.users, icon: Users, tone: 'forest' },
   ];
 
   return (
     <div>
-      <h1 className="admin-page-title">داشبورد</h1>
+      <div className="admin-page-head">
+        <div>
+          <span className="eyebrow">پنل مدیریت</span>
+          <h1 className="admin-page-title">داشبورد</h1>
+        </div>
+      </div>
 
       <section className="admin-stat-grid" aria-label="آمار کلی">
-        {boxes.map((box) => (
-          <div key={box.label} className="admin-stat-box">
-            <span>{formatNumber(box.value)}</span>
-            <div>
-              <p>{box.label}</p>
-              <img src={box.image} alt="" width={64} height={64} />
+        {boxes.map((box) => {
+          const Icon = box.icon;
+          return (
+            <div key={box.label} className={`admin-stat-box admin-stat-box--${box.tone}`}>
+              <div className="admin-stat-box__top">
+                <p>{box.label}</p>
+                <span className="admin-stat-box__icon">
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+              </div>
+              <span className="admin-stat-box__value">{formatNumber(box.value)}</span>
             </div>
+          );
+        })}
+      </section>
+
+      <section className="admin-status-strip" aria-label="وضعیت آگهی‌ها">
+        <div className="admin-status-strip__head">
+          <div>
+            <span className="eyebrow">وضعیت آگهی‌ها</span>
+            <h2>وضعیت انتشار در یک نگاه</h2>
           </div>
-        ))}
+          <Link href="/admin/posts">مدیریت آگهی‌ها</Link>
+        </div>
+        <div className="admin-status-strip__items">
+          {STATUS_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const meta = postStatusMeta[item.key];
+            return (
+              <div key={item.key} className={`admin-status-chip admin-status-chip--${item.key}`}>
+                <span className="admin-status-chip__icon">
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>{formatNumber(stats.byStatus[item.key] ?? 0)}</strong>
+                  <span>{meta.label}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <div className="admin-statistics">
@@ -75,7 +128,7 @@ export function AdminDashboard() {
             <Link href="/admin/users">مشاهده همه</Link>
           </div>
           {users.isLoading ? (
-            <div aria-hidden="true">
+            <div className="admin-panel__loading" aria-hidden="true">
               {Array.from({ length: 4 }, (_, index) => (
                 <Skeleton key={index} className="skeleton--table-row" />
               ))}
@@ -115,11 +168,11 @@ export function AdminDashboard() {
 
         <section className="admin-panel" aria-labelledby="latest-posts-title">
           <div className="admin-panel__header">
-            <h2 id="latest-posts-title">آخرین آگهی ها</h2>
+            <h2 id="latest-posts-title">آخرین آگهی‌ها</h2>
             <Link href="/admin/posts">مشاهده همه</Link>
           </div>
           {posts.isLoading ? (
-            <div aria-hidden="true">
+            <div className="admin-panel__loading" aria-hidden="true">
               {Array.from({ length: 4 }, (_, index) => (
                 <Skeleton key={index} className="skeleton--table-row" />
               ))}
@@ -133,7 +186,7 @@ export function AdminDashboard() {
                   <tr>
                     <th>تیتر</th>
                     <th>کاربر</th>
-                    <th>دسته بندی</th>
+                    <th>دسته‌بندی</th>
                     <th>وضعیت</th>
                   </tr>
                 </thead>
@@ -144,11 +197,15 @@ export function AdminDashboard() {
                     return (
                       <tr key={post._id}>
                         <td>
-                          <Link href="/admin/posts">{post.title}</Link>
+                          <Link className="admin-table__title-link" href="/admin/posts">
+                            {post.title}
+                          </Link>
                         </td>
                         <td dir="ltr">{detail?.creator?.phone ?? '—'}</td>
                         <td>{post.category?.title ?? '—'}</td>
-                        <td className={status.className}>{status.label}</td>
+                        <td>
+                          <span className={status.className}>{status.label}</span>
+                        </td>
                       </tr>
                     );
                   })}

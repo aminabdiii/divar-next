@@ -11,7 +11,7 @@ export function TrustBadges({ className, imageClassName }: { className?: string;
     <div className={cn('trust-badges', className)}>
       {badges.map((badge) => (
         <span key={badge.src} className="trust-badge">
-          <img src={badge.src} alt={badge.alt} width={64} height={64} loading="lazy" className={imageClassName} />
+          <img src={badge.src} alt={badge.alt} width={64} height={64} className={imageClassName} />
         </span>
       ))}
     </div>

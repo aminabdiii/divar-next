@@ -206,7 +206,7 @@ export function AdminPosts() {
   return (
     <div>
       <div className="admin-page-head">
-        <h1 className="admin-page-title">آگهی ها</h1>
+        <h1 className="admin-page-title">آگهی‌ها</h1>
         <div className="admin-filter">
           <label htmlFor="admin-post-status-filter">وضعیت:</label>
           <select
@@ -242,7 +242,7 @@ export function AdminPosts() {
                 <tr>
                   <th>تیتر</th>
                   <th>کاربر</th>
-                  <th>دسته بندی</th>
+                  <th>دسته‌بندی</th>
                   <th>وضعیت</th>
                   <th>ویرایش</th>
                   <th>حذف</th>

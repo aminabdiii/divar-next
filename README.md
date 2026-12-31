@@ -100,7 +100,7 @@ src/
     api/               Browser API client and server-only fetch helper
     query/             TanStack Query client provider
     utils/             Formatting, media URL, className helpers
-  styles/              Base, layout, listings, post, account, support, admin, pages CSS
+  styles/redesign/     Design tokens, layout and feature CSS layers
   types/               Shared API TypeScript contracts
 docs/                  Discovery, architecture, plan, coverage, audit and verification records
 public/                Local images, support hero background, fonts consumed by next/font

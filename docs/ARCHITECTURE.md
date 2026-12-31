@@ -111,11 +111,13 @@ Server Component  -> serverFetch (server.ts) -> API_URL/v1/...
 
 ## 8. Styling and design system
 
-- Tailwind CSS v4 is configured through `@tailwindcss/postcss`; global CSS imports feature layers.
-- Tokens live in `:root` and Tailwind `@theme` (`--brand: #a62626`, ink, borders, shadows, header height).
-- `base.css`: reset, typography, buttons, skeletons, states, modal/dialog/switch/pagination primitives.
-- `layout.css`: header, search dropdown, category mega-menu, user dropdown, mobile menu, footer, login/city modals.
-- `listings.css`, `post.css`, `account.css`, `support.css`, `admin.css`, `pages.css`: feature/page visual layers matching the original desktop composition and adding responsive breakpoints.
+- Tailwind CSS v4 is configured through `@tailwindcss/postcss`; `globals.css` imports the design system from `src/styles/redesign/`.
+- Tokens live in `src/styles/redesign/base.css` as CSS variables and are mapped into Tailwind `@theme` (brick-red brand scale, warm neutral/paper surfaces, semantic colors, radii, warm shadows, transitions and layout sizes).
+- `redesign/base.css`: reset, typography, shared editorial helpers, buttons, forms, listing media placeholders, skeletons, states, modal/dialog/switch/pagination primitives.
+- `redesign/layout.css`: header, search dropdown, category mega-menu, user dropdown, mobile menu, footer, login/city modals. The mobile menu is portaled to `body` so it is not constrained by the header's containing block or stacking context.
+- `redesign/home.css`: editorial home page hero, city discovery, live listing showcase, categories, steps and trust band.
+- `redesign/listings.css`, `post.css`, `account.css`, `support.css`, `admin.css`, `pages.css`: feature/page visual layers with responsive breakpoints and consistent states.
+- Shared UI building blocks include `PostPicture` (on-brand listing placeholder), `PageHeader`, `Modal`, `Pagination` and loading/empty/error states.
 - IRANSansX is loaded with `next/font/local` (woff2 weights 400–800), self-hosted and preloaded; no external font/CSS CDN.
 - Icons come from `lucide-react`; original bitmap/SVG assets are served locally from `public/images`.
 

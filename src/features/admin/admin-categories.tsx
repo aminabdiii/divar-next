@@ -656,7 +656,7 @@ export function AdminCategories() {
   return (
     <div>
       <div className="admin-page-head">
-        <h1 className="admin-page-title">دسته بندی های آگهی</h1>
+        <h1 className="admin-page-title">دسته‌بندی‌های آگهی</h1>
         <button type="button" className="btn btn--primary" onClick={() => setRootForm({})}>
           افزودن دسته اصلی
         </button>
@@ -736,7 +736,7 @@ export function AdminCategories() {
       )}
 
       <div className="admin-page-head admin-page-head--section">
-        <h2 className="admin-page-title">دسته بندی های مقالات</h2>
+        <h2 className="admin-page-title">دسته‌بندی‌های مقالات</h2>
         <button type="button" className="btn btn--primary" onClick={() => setSupportForm({})}>
           افزودن دسته‌بندی جدید
         </button>

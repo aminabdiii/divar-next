@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { AdminSocials } from '@/features/admin/admin-socials';
 
-export const metadata: Metadata = { title: 'شبکه های اجتماعی' };
+export const metadata: Metadata = { title: 'شبکه‌های اجتماعی' };
 
 export default function AdminSocialsPage() {
   return <AdminSocials />;

@@ -1,6 +1,6 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { ChevronLeft, MapPin, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -76,14 +76,14 @@ export function HomeCities() {
   const showResults = Boolean(query.trim()) && Boolean(data);
 
   return (
-    <>
+    <div className="home-discovery">
       <div className="home-search">
         <Search className="home-search__icon" size={20} aria-hidden="true" />
         <input
           id="home-city-search"
           className="home-search__input"
           type="text"
-          placeholder="جستجوی شهر"
+          placeholder="جستجوی شهر..."
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           role="combobox"
@@ -93,13 +93,27 @@ export function HomeCities() {
           aria-label="جستجوی شهر"
           autoComplete="off"
         />
+        {query ? (
+          <button
+            type="button"
+            className="home-search__clear"
+            onClick={() => setQuery('')}
+            aria-label="پاک کردن جستجوی شهر"
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        ) : null}
         {showResults ? (
           <ul className="home-search__results" id="home-city-results" role="listbox">
             {results.length ? (
               results.map((city) => (
                 <li key={city.id} role="option" aria-selected="false">
                   <button type="button" onClick={() => selectCity(city)}>
-                    {city.name}
+                    <span>
+                      <MapPin size={15} aria-hidden="true" />
+                      {city.name}
+                    </span>
+                    <ChevronLeft size={16} aria-hidden="true" />
                   </button>
                 </li>
               ))
@@ -114,10 +128,10 @@ export function HomeCities() {
       </div>
 
       <div className="home-cities">
-        <span className="home-cities__title">شهر های پر بازدید</span>
+        <span className="home-cities__title">شهرهای پربازدید</span>
         {isLoading ? (
           <div className="home-cities__grid" aria-hidden="true">
-            {Array.from({ length: 5 }, (_, index) => (
+            {Array.from({ length: 2 }, (_, index) => (
               <Skeleton key={index} className="skeleton--city" />
             ))}
           </div>
@@ -128,6 +142,7 @@ export function HomeCities() {
             {popularCities.map((city) => (
               <li key={city.id}>
                 <button type="button" className="home-cities__link" onClick={() => selectCity(city)}>
+                  <MapPin size={15} aria-hidden="true" />
                   {city.name}
                 </button>
               </li>
@@ -137,6 +152,6 @@ export function HomeCities() {
           <p className="home-cities__empty">در حال حاضر شهری برای نمایش وجود ندارد.</p>
         )}
       </div>
-    </>
+    </div>
   );
 }

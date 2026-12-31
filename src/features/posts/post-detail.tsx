@@ -4,6 +4,7 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
+  NotebookPen,
   Phone,
   Share2,
   ThumbsDown,
@@ -14,6 +15,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { LocationMap } from '@/components/map/location-map';
+import { PostPicture } from '@/components/ui/post-picture';
 import { useDialog } from '@/components/ui/alert-dialog';
 import { ErrorState, Skeleton } from '@/components/ui/states';
 import { useAuthStore } from '@/features/auth/store';
@@ -21,7 +23,7 @@ import { useSaveNote, usePost, useToggleBookmark } from '@/features/posts/api';
 import { useUiStore } from '@/features/ui/store';
 import { ApiError } from '@/lib/api/client';
 import { calculateRelativeTime, fieldValueToText, formatPrice } from '@/lib/utils/format';
-import { mediaUrl, NO_PICTURE } from '@/lib/utils/media';
+import { mediaUrl } from '@/lib/utils/media';
 import { cn } from '@/lib/utils/cn';
 import type { PostDetail as PostDetailType } from '@/types/api';
 
@@ -48,7 +50,12 @@ function PostGallery({ post }: { post: PostDetailType }) {
   if (!images.length) {
     return (
       <div className="post-gallery post-gallery--empty">
-        <img src={NO_PICTURE} alt="تصویری برای این آگهی ثبت نشده است" width={240} height={240} />
+        <PostPicture
+          alt="تصویری برای این آگهی ثبت نشده است"
+          className="post-gallery__empty-picture"
+          width={720}
+          height={540}
+        />
       </div>
     );
   }
@@ -159,6 +166,13 @@ function NoteEditor({ post }: { post: PostDetailType }) {
 
   return (
     <div className="post-note">
+      <div className="post-note__head">
+        <span className="post-note__title">
+          <NotebookPen size={16} aria-hidden="true" />
+          یادداشت خصوصی
+        </span>
+        <span className="post-note__badge">فقط برای شما</span>
+      </div>
       <textarea
         className="post-note__input"
         placeholder="یادداشت شما..."
@@ -386,18 +400,22 @@ export function PostDetail({ postId, initialPost }: { postId: string; initialPos
               </div>
             </div>
 
-            <dl className="post-info-list">
-              <div className="post-info-row">
-                <dt>قیمت</dt>
-                <dd>{formatPrice(post.price)}</dd>
-              </div>
-              {infoFields.map((field, index) => (
-                <div className="post-info-row" key={`${field.slug}-${index}`}>
-                  <dt>{field.name}</dt>
-                  <dd>{fieldValueToText(field.data)}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="post-price-panel">
+              <span>قیمت</span>
+              <strong>{formatPrice(post.price)}</strong>
+              {post.exchange ? <span className="post-price-panel__exchange">قابل معاوضه</span> : null}
+            </div>
+
+            {infoFields.length ? (
+              <dl className="post-info-list">
+                {infoFields.map((field, index) => (
+                  <div className="post-info-row" key={`${field.slug}-${index}`}>
+                    <dt>{field.name}</dt>
+                    <dd>{fieldValueToText(field.data)}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
 
             <section className="post-description" aria-labelledby="post-description-title">
               <h2 id="post-description-title">توضیحات</h2>
@@ -408,7 +426,12 @@ export function PostDetail({ postId, initialPost }: { postId: string; initialPos
           <div className="post-preview-column">
             <PostGallery key={post._id} post={post} />
             <NoteEditor key={`note-${post._id}`} post={post} />
-            <LocationMap center={post.map} mode="view" className="post-map" ariaLabel="موقعیت آگهی روی نقشه" />
+            <section className="post-map-block" aria-labelledby="post-map-title">
+              <h2 id="post-map-title" className="post-map-title">
+                موقعیت مکانی
+              </h2>
+              <LocationMap center={post.map} mode="view" className="post-map" ariaLabel="موقعیت آگهی روی نقشه" />
+            </section>
             <div className="post-feedback">
               <p>بازخورد شما دربارهٔ این آگهی چیست؟</p>
               <div>

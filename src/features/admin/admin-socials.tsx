@@ -186,7 +186,7 @@ export function AdminSocials() {
   return (
     <div>
       <div className="admin-page-head">
-        <h1 className="admin-page-title">شبکه های اجتماعی</h1>
+        <h1 className="admin-page-title">شبکه‌های اجتماعی</h1>
         <button type="button" className="btn btn--primary" onClick={() => setForm({})}>
           افزودن شبکه اجتماعی
         </button>

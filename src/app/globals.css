@@ -1,16 +1,56 @@
 @import "tailwindcss";
-@import "../styles/base.css";
-@import "../styles/layout.css";
-@import "../styles/listings.css";
-@import "../styles/post.css";
-@import "../styles/account.css";
-@import "../styles/support.css";
-@import "../styles/admin.css";
-@import "../styles/pages.css";
+@import "../styles/redesign/base.css";
+@import "../styles/redesign/layout.css";
+@import "../styles/redesign/home.css";
+@import "../styles/redesign/listings.css";
+@import "../styles/redesign/post.css";
+@import "../styles/redesign/account.css";
+@import "../styles/redesign/support.css";
+@import "../styles/redesign/admin.css";
+@import "../styles/redesign/pages.css";
 
 @theme {
   --font-sans: var(--font-iransans), Tahoma, Arial, sans-serif;
-  --color-brand: #a62626;
-  --color-brand-dark: #8f1f1f;
-  --color-ink: #0000008f;
+
+  /* Brand */
+  --color-brand: var(--brand);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-dark: var(--brand-dark);
+
+  /* Neutrals */
+  --color-ink: var(--ink);
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-800: var(--neutral-800);
+  --color-neutral-900: var(--neutral-900);
+
+  /* Semantic */
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  /* Surfaces */
+  --color-surface: var(--surface);
+  --color-background: var(--background);
+  --color-muted-bg: var(--muted-bg);
 }

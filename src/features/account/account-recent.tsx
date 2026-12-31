@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { useDialog } from '@/components/ui/alert-dialog';
+import { PageHeader } from '@/components/ui/page-header';
+import { PostPicture } from '@/components/ui/post-picture';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/states';
 import { EMPTY_ILLUSTRATIONS } from '@/config/empty-images';
 import { useRecentPosts } from '@/features/posts/api';
 import { calculateRelativeTime } from '@/lib/utils/format';
-import { mediaUrl, NO_PICTURE } from '@/lib/utils/media';
+import { mediaUrl } from '@/lib/utils/media';
 import type { PostDetail } from '@/types/api';
 
 const RECENT_SEEN_KEY = 'recentSeen';
@@ -72,63 +74,69 @@ export function AccountRecent() {
     });
   };
 
-  if (isLoading) {
-    return (
-      <div className="account-recent-grid" aria-hidden="true">
-        <h1 className="sr-only">بازدیدهای اخیر</h1>
-        {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="recent-card recent-card--skeleton">
-            <Skeleton className="skeleton--thumb" />
-            <Skeleton className="skeleton--line" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (isError) {
-    return <ErrorState message="دریافت بازدیدهای اخیر انجام نشد." onRetry={() => void refetch()} />;
-  }
-
-  if (!posts.length) {
-    return <EmptyState image={EMPTY_ILLUSTRATIONS.recent} title="اخیراً از هیچ آگهی‌ای بازدید نکرده‌اید" />;
-  }
-
   return (
     <div>
-      <h1 className="sr-only">بازدیدهای اخیر</h1>
-      <div className="account-recent-grid">
-        {posts.map((post) => (
-          <article key={post._id} className="recent-card">
-            <div className="recent-card__main">
-              <img
-                src={post.pics?.[0] ? mediaUrl(post.pics[0].path) : NO_PICTURE}
-                alt=""
-                width={80}
-                height={80}
-                loading="lazy"
-              />
-              <div>
-                <Link className="recent-card__title" href={`/listings/${post._id}`}>
-                  {post.title}
-                </Link>
-                <p className="recent-card__meta">
-                  {calculateRelativeTime(post.createdAt)} در {post.city?.name ?? ''}
-                  {post.neighborhood?.name ? `, ${post.neighborhood.name}` : ''}
-                </p>
+      <PageHeader
+        eyebrow="دیوار من"
+        title="بازدیدهای اخیر"
+        description="آگهی‌هایی که اخیراً دیده‌ای، تا دوباره راحت پیدایشان کنی."
+      />
+
+      {isLoading ? (
+        <div className="account-recent-grid" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="recent-card recent-card--skeleton">
+              <Skeleton className="skeleton--thumb" />
+              <Skeleton className="skeleton--line" />
+            </div>
+          ))}
+        </div>
+      ) : isError ? (
+        <ErrorState message="دریافت بازدیدهای اخیر انجام نشد." onRetry={() => void refetch()} />
+      ) : !posts.length ? (
+        <EmptyState image={EMPTY_ILLUSTRATIONS.recent} title="اخیراً از هیچ آگهی‌ای بازدید نکرده‌اید" />
+      ) : (
+        <div className="account-recent-grid">
+          {posts.map((post) => (
+            <article key={post._id} className="recent-card">
+              <div className="recent-card__main">
+                <PostPicture
+                  src={post.pics?.[0] ? mediaUrl(post.pics[0].path) : null}
+                  className="recent-card__img"
+                  width={180}
+                  height={180}
+                />
+                <div>
+                  <Link className="recent-card__title" href={`/listings/${post._id}`}>
+                    {post.title}
+                  </Link>
+                  <p className="recent-card__meta">
+                    {calculateRelativeTime(post.createdAt)} در {post.city?.name ?? ''}
+                    {post.neighborhood?.name ? `، ${post.neighborhood.name}` : ''}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="recent-card__actions">
-              <button type="button" onClick={() => void share(post)} aria-label={`اشتراک‌گذاری ${post.title}`}>
-                <Share2 size={17} aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => void remove(post)} aria-label={`حذف ${post.title} از بازدیدهای اخیر`}>
-                <Trash2 size={17} aria-hidden="true" />
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+              <div className="recent-card__actions">
+                <button
+                  type="button"
+                  onClick={() => void share(post)}
+                  aria-label={`اشتراک‌گذاری ${post.title}`}
+                >
+                  <Share2 size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="recent-card__remove"
+                  onClick={() => void remove(post)}
+                  aria-label={`حذف ${post.title} از بازدیدهای اخیر`}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

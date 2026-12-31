@@ -2,10 +2,12 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ExternalLink,
   FileText,
   Globe,
-  House,
+  LayoutDashboard,
   LogOut,
+  Newspaper,
   Tag,
   Users,
 } from 'lucide-react';
@@ -19,12 +21,12 @@ import { useAuthStore } from '@/features/auth/store';
 import { cn } from '@/lib/utils/cn';
 
 const ADMIN_LINKS = [
-  { href: '/admin', label: 'داشبورد', icon: House },
+  { href: '/admin', label: 'داشبورد', icon: LayoutDashboard },
   { href: '/admin/users', label: 'کاربران', icon: Users },
-  { href: '/admin/posts', label: 'آگهی ها', icon: FileText },
-  { href: '/admin/articles', label: 'مقالات', icon: FileText },
-  { href: '/admin/categories', label: 'دسته بندی ها', icon: Tag },
-  { href: '/admin/socials', label: 'شبکه های اجتماعی', icon: Globe },
+  { href: '/admin/posts', label: 'آگهی‌ها', icon: FileText },
+  { href: '/admin/articles', label: 'مقالات', icon: Newspaper },
+  { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: Tag },
+  { href: '/admin/socials', label: 'شبکه‌های اجتماعی', icon: Globe },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -106,11 +108,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className="admin-content">
         <div className="admin-topbar">
           <Link href="/listings" className="admin-topbar__site-link">
+            <ExternalLink size={15} aria-hidden="true" />
             بازگشت به سایت
           </Link>
           <button type="button" className="admin-logout" onClick={() => void handleLogout()}>
-            <LogOut size={18} aria-hidden="true" />
-            خروج
+            <LogOut size={16} aria-hidden="true" />
+            خروج از حساب
           </button>
         </div>
         {children}

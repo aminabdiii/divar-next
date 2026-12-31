@@ -206,7 +206,12 @@ export function AdminArticles() {
 
   return (
     <div>
-      <h1 className="admin-page-title">مقالات</h1>
+      <div className="admin-page-head">
+        <div>
+          <span className="eyebrow">پنل مدیریت</span>
+          <h1 className="admin-page-title">مقالات</h1>
+        </div>
+      </div>
 
       <section className="admin-panel admin-accordion-panel">
         <button

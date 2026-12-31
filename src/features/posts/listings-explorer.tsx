@@ -1,6 +1,6 @@
 'use client';
 
-import { SlidersHorizontal, X } from 'lucide-react';
+import { RotateCcw, SearchX, SlidersHorizontal, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -12,6 +12,7 @@ import { useCityStore } from '@/features/cities/store';
 import { ListingsSidebar } from '@/features/posts/listings-sidebar';
 import { PostCard, PostCardSkeleton } from '@/features/posts/post-card';
 import { usePosts } from '@/features/posts/api';
+import { formatNumber } from '@/lib/utils/format';
 import type { PostsQuery } from '@/types/api';
 
 const DEFAULT_PRICE = 'default';
@@ -163,8 +164,30 @@ function ListingsInner({
     onResetFilters: resetFilters,
   };
 
+  const heading = searchValue ? 'نتایج جستجو' : (location?.selected.title ?? 'همهٔ آگهی‌ها');
+
   return (
     <main id="main-content" className="listings-main">
+      <header className="listings-head">
+        <div>
+          <span className="eyebrow">بازار دیوار</span>
+          <h1 className="listings-head__title">{heading}</h1>
+          <p className="listings-head__meta" aria-live="polite">
+            {pagination
+              ? `${formatNumber(pagination.totalPosts)} آگهی برای نمایش`
+              : isLoading
+                ? 'در حال آماده‌سازی آگهی‌ها…'
+                : 'آگهی‌های خرید و فروش، خدمات و استخدام'}
+          </p>
+        </div>
+        {hasActiveFilters ? (
+          <button type="button" className="listings-head__reset" onClick={resetFilters}>
+            <RotateCcw size={14} aria-hidden="true" />
+            حذف فیلترها
+          </button>
+        ) : null}
+      </header>
+
       <div className="listings-toolbar">
         <button
           type="button"
@@ -212,9 +235,18 @@ function ListingsInner({
               ))}
             </div>
           ) : (
-            <p className="listings-empty" role="status">
-              هیچ آگهی ای یافت نشد
-            </p>
+            <div className="listings-empty" role="status">
+              <span className="listings-empty__icon" aria-hidden="true">
+                <SearchX size={26} />
+              </span>
+              <h2>آگهی‌ای با این مشخصات پیدا نشد</h2>
+              <p>فیلترها را تغییر بده یا جستجو را در شهرها و دسته‌های دیگر امتحان کن.</p>
+              {hasActiveFilters ? (
+                <button type="button" className="btn btn--outline btn--sm" onClick={resetFilters}>
+                  حذف فیلترها
+                </button>
+              ) : null}
+            </div>
           )}
 
           {pagination ? (

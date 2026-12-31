@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ChevronLeft, FileText, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, FileText, Headphones, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -49,59 +49,82 @@ export function SupportHome() {
   return (
     <main id="main-content" className="support-home-main">
       <section className="support-hero">
-        <p>به مرکز پشتیبانی دیوار خوش آمدید</p>
-        <span>چطور می‌توانیم کمکتان کنیم؟</span>
-        <form
-          className="support-hero__search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submitSearch();
-          }}
-        >
-          <input
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="جستجو در مقالات"
-            aria-label="جستجو در مقالات"
-            autoComplete="off"
-            role="combobox"
-            aria-expanded={Boolean(trimmed)}
-            aria-controls="support-search-suggestions"
-          />
-          <button type="submit" className="support-hero__submit" aria-label="جستجو در مقالات">
-            <Search size={18} aria-hidden="true" />
-          </button>
-          {query ? (
-            <button
-              type="button"
-              className="support-hero__clear"
-              onClick={() => setQuery('')}
-              aria-label="پاک کردن جستجو"
+        <div className="container support-hero__inner">
+          <div className="support-hero__copy">
+            <span className="eyebrow">مرکز پشتیبانی دیوار</span>
+            <h1 className="support-hero__title">چطور می‌توانیم کمکتان کنیم؟</h1>
+            <span className="support-hero__subtitle">
+              پاسخ پرسش‌های پرتکرار و راهنمای استفاده از دیوار، یک قدم نزدیک‌تر از همیشه.
+            </span>
+            <form
+              className="support-hero__search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitSearch();
+              }}
             >
-              <X size={18} aria-hidden="true" />
-            </button>
-          ) : null}
-          {trimmed ? (
-            <div className="support-hero__suggestions" id="support-search-suggestions">
-              <Link href={`/support/search?key=${encodeURIComponent(trimmed)}`} className="support-suggestion">
-                <Search size={16} aria-hidden="true" />
-                {trimmed}
-              </Link>
-              {suggestions.map((article) => (
-                <Link
-                  key={article._id}
-                  href={`/support/articles/${article._id}`}
-                  className="support-suggestion"
+              <input
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="جستجو در مقالات..."
+                aria-label="جستجو در مقالات"
+                autoComplete="off"
+                role="combobox"
+                aria-expanded={Boolean(trimmed)}
+                aria-controls="support-search-suggestions"
+              />
+              <button type="submit" className="support-hero__submit" aria-label="جستجو در مقالات">
+                <Search size={18} aria-hidden="true" />
+              </button>
+              {query ? (
+                <button
+                  type="button"
+                  className="support-hero__clear"
+                  onClick={() => setQuery('')}
+                  aria-label="پاک کردن جستجو"
                 >
-                  <FileText size={16} aria-hidden="true" />
-                  {article.title}
-                </Link>
-              ))}
+                  <X size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+              {trimmed ? (
+                <div className="support-hero__suggestions" id="support-search-suggestions">
+                  <Link
+                    href={`/support/search?key=${encodeURIComponent(trimmed)}`}
+                    className="support-suggestion"
+                  >
+                    <Search size={16} aria-hidden="true" />
+                    {trimmed}
+                  </Link>
+                  {suggestions.map((article) => (
+                    <Link
+                      key={article._id}
+                      href={`/support/articles/${article._id}`}
+                      className="support-suggestion"
+                    >
+                      <FileText size={16} aria-hidden="true" />
+                      {article.title}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </form>
+          </div>
+
+          <div className="support-hero__visual" aria-hidden="true">
+            <img src="/images/support/header-bg.png" alt="" width={640} height={420} />
+            <div className="support-hero__note">
+              <span className="support-hero__note-icon">
+                <Headphones size={18} />
+              </span>
+              <div>
+                <strong>راهنمای قدم‌به‌قدم</strong>
+                <small>از ثبت آگهی تا خرید امن</small>
+              </div>
             </div>
-          ) : null}
-        </form>
+          </div>
+        </div>
       </section>
 
       <div className="support-container">

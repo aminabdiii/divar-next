@@ -3,7 +3,8 @@
 import { ChevronDown, MapPin, Menu, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { HeaderSearch } from '@/components/layout/header-search';
 import { UserMenu } from '@/features/auth/user-menu';
@@ -31,6 +32,7 @@ export function SiteHeader({
 }) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobilePanelRef = useRef<HTMLDivElement>(null);
   const cities = useCityStore((state) => state.cities);
   const openCityModal = useUiStore((state) => state.openCityModal);
   const openLogin = useUiStore((state) => state.openLogin);
@@ -48,6 +50,7 @@ export function SiteHeader({
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
@@ -57,6 +60,7 @@ export function SiteHeader({
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKeyDown);
+      previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [mobileOpen]);
 
@@ -122,6 +126,7 @@ export function SiteHeader({
           ) : null}
           {showCreate ? (
             <button type="button" className="site-header__create" onClick={handleCreate}>
+              <Plus size={16} aria-hidden="true" />
               ثبت آگهی
             </button>
           ) : null}
@@ -131,22 +136,35 @@ export function SiteHeader({
             onClick={() => setMobileOpen(true)}
             aria-label="باز کردن منو"
             aria-expanded={mobileOpen}
+            aria-controls="site-mobile-menu"
           >
             <Menu size={22} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {mobileOpen ? (
-        <div className="mobile-menu" role="dialog" aria-modal="true" aria-label="منوی اصلی">
-          <div className="mobile-menu__overlay" onClick={() => setMobileOpen(false)} aria-hidden="true" />
-          <div className="mobile-menu__panel">
-            <div className="mobile-menu__header">
-              <span>منوی دیوار</span>
-              <button type="button" onClick={() => setMobileOpen(false)} aria-label="بستن منو">
-                <X size={22} aria-hidden="true" />
-              </button>
-            </div>
+      {mobileOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              id="site-mobile-menu"
+              className="mobile-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="منوی اصلی"
+            >
+              <div className="mobile-menu__overlay" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+              <div className="mobile-menu__panel" ref={mobilePanelRef}>
+                <div className="mobile-menu__header">
+                  <span>منوی دیوار</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileOpen(false)}
+                    aria-label="بستن منو"
+                    autoFocus
+                  >
+                    <X size={22} aria-hidden="true" />
+                  </button>
+                </div>
             {showSearch ? (
               <HeaderSearch
                 key={`mobile-${initialSearch}`}
@@ -185,9 +203,11 @@ export function SiteHeader({
                 </ul>
               </div>
             ) : null}
-          </div>
-        </div>
-      ) : null}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </header>
   );
 }

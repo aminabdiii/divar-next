@@ -9,6 +9,7 @@ import { useForm, type FieldErrors, type Resolver } from 'react-hook-form';
 
 import { LocationMap } from '@/components/map/location-map';
 import { useDialog } from '@/components/ui/alert-dialog';
+import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, Skeleton, Spinner } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { useAuthStore } from '@/features/auth/store';
@@ -403,20 +404,28 @@ export function AccountPostPreview({ postId }: { postId: string }) {
 
   return (
     <div className="account-preview">
-      <div className="account-preview__toolbar">
-        <div className="account-preview__status">
-          <span>وضعیت آگهی:</span>
-          <strong className={status.className}>{status.label}</strong>
-        </div>
-        <button
-          type="button"
-          className="account-delete-button"
-          onClick={() => void handleDelete()}
-          disabled={deletePost.isPending}
-        >
-          حذف آگهی
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="دیوار من"
+        title="مدیریت آگهی"
+        description="پیش‌نمایش آگهی را ببین، اطلاعاتش را ویرایش کن یا حذفش کن."
+        actions={
+          <>
+            <div className="account-preview__status">
+              <span>وضعیت آگهی</span>
+              <strong className={status.className}>{status.label}</strong>
+            </div>
+            <button
+              type="button"
+              className="account-delete-button"
+              onClick={() => void handleDelete()}
+              disabled={deletePost.isPending}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+              حذف آگهی
+            </button>
+          </>
+        }
+      />
 
       <div className="account-tabs" role="tablist" aria-label="مدیریت آگهی">
         <button

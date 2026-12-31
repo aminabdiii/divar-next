@@ -64,7 +64,12 @@ export function AdminUsers() {
 
   return (
     <div>
-      <h1 className="admin-page-title">کاربران</h1>
+      <div className="admin-page-head">
+        <div>
+          <span className="eyebrow">پنل مدیریت</span>
+          <h1 className="admin-page-title">کاربران</h1>
+        </div>
+      </div>
       {isLoading ? (
         <div aria-hidden="true">
           {Array.from({ length: 6 }, (_, index) => (
