@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "../styles/base.css";
+@import "../styles/layout.css";
+@import "../styles/listings.css";
+@import "../styles/post.css";
+@import "../styles/account.css";
+@import "../styles/support.css";
+@import "../styles/admin.css";
+@import "../styles/pages.css";
+
+@theme {
+  --font-sans: var(--font-iransans), Tahoma, Arial, sans-serif;
+  --color-brand: #a62626;
+  --color-brand-dark: #8f1f1f;
+  --color-ink: #0000008f;
+}

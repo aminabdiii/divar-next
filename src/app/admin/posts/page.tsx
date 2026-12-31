@@ -1,0 +1,9 @@
+import type { Metadata } from 'next';
+
+import { AdminPosts } from '@/features/admin/admin-posts';
+
+export const metadata: Metadata = { title: 'آگهی ها' };
+
+export default function AdminPostsPage() {
+  return <AdminPosts />;
+}
