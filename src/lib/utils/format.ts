@@ -47,9 +47,9 @@ export function calculateRelativeTime(value: string, now = Date.now()) {
   const days = Math.floor(hours / 24);
 
   if (seconds < 60) return 'لحظاتی پیش';
-  if (minutes < 60) return `${minutes} دقیقه پیش`;
-  if (hours < 24) return `${hours} ساعت گذشته`;
-  return `${days} روز گذشته`;
+  if (minutes < 60) return `${formatNumber(minutes)} دقیقه پیش`;
+  if (hours < 24) return `${formatNumber(hours)} ساعت پیش`;
+  return `${formatNumber(days)} روز پیش`;
 }
 
 export function formatDate(value: string) {

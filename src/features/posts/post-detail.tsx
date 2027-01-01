@@ -22,7 +22,7 @@ import { useAuthStore } from '@/features/auth/store';
 import { useSaveNote, usePost, useToggleBookmark } from '@/features/posts/api';
 import { useUiStore } from '@/features/ui/store';
 import { ApiError } from '@/lib/api/client';
-import { calculateRelativeTime, fieldValueToText, formatPrice } from '@/lib/utils/format';
+import { calculateRelativeTime, fieldValueToText, formatNumber, formatPrice } from '@/lib/utils/format';
 import { mediaUrl } from '@/lib/utils/media';
 import { cn } from '@/lib/utils/cn';
 import type { PostDetail as PostDetailType } from '@/types/api';
@@ -90,7 +90,7 @@ function PostGallery({ post }: { post: PostDetailType }) {
               <ChevronRight size={22} aria-hidden="true" />
             </button>
             <span className="post-gallery__counter" aria-live="polite">
-              {(activeIndex + 1).toLocaleString('fa-IR')} / {images.length.toLocaleString('fa-IR')}
+              {formatNumber(activeIndex + 1)} / {formatNumber(images.length)}
             </span>
           </>
         ) : null}
