@@ -181,6 +181,7 @@ export type PostsQuery = {
   neighborhood?: number;
   price?: string;
   exchange?: boolean;
+  hasPhoto?: boolean;
   search?: string;
   filters?: string;
   status?: PostStatus;

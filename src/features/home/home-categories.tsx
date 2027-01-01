@@ -1,50 +1,13 @@
 'use client';
 
-import {
-  ArrowLeft,
-  Armchair,
-  Bike,
-  BriefcaseBusiness,
-  CarFront,
-  Gamepad2,
-  House,
-  Laptop,
-  Shirt,
-  Smartphone,
-  Sofa,
-  Tag,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, Tag } from 'lucide-react';
 import Link from 'next/link';
 
 import { ErrorState, Skeleton } from '@/components/ui/states';
 import { useCategories } from '@/features/catalog/api';
+import { getCategoryIcon } from '@/features/catalog/category-icons';
+import { getCategoryRoots } from '@/features/catalog/tree';
 import type { Category } from '@/types/api';
-
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  home: House,
-  furniture: Armchair,
-  chairs: Sofa,
-  vehicles: CarFront,
-  car: CarFront,
-  motorcycle: Bike,
-  electronics: Smartphone,
-  mobile: Smartphone,
-  computer: Laptop,
-  laptops: Laptop,
-  services: Wrench,
-  jobs: BriefcaseBusiness,
-  clothing: Shirt,
-  fashion: Shirt,
-  entertainment: Gamepad2,
-};
-
-const FALLBACK_ICONS: LucideIcon[] = [House, Armchair, Smartphone, CarFront, Wrench, Tag];
-
-function categoryIcon(category: Category, index: number) {
-  return CATEGORY_ICONS[category.slug] ?? CATEGORY_ICONS[category._id] ?? FALLBACK_ICONS[index % FALLBACK_ICONS.length];
-}
 
 function categoryPreview(category: Category) {
   const children = (category.subCategories ?? []).map((child) => child.title).slice(0, 3);
@@ -53,7 +16,7 @@ function categoryPreview(category: Category) {
 
 export function HomeCategories() {
   const { data: categories, isLoading, isError, refetch } = useCategories();
-  const roots = (categories ?? []).filter((category) => !category.parent);
+  const roots = getCategoryRoots(categories ?? []);
 
   return (
     <section className="home-categories" aria-labelledby="home-categories-title">
@@ -90,8 +53,8 @@ export function HomeCategories() {
           <ErrorState compact message="دریافت دسته‌بندی‌ها انجام نشد." onRetry={() => void refetch()} />
         ) : (
           <div className="home-categories__grid">
-            {roots.map((category, index) => {
-              const Icon = categoryIcon(category, index);
+            {roots.map((category) => {
+              const Icon = getCategoryIcon(category);
               return (
                 <Link
                   key={category._id}

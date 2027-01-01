@@ -1,15 +1,15 @@
 'use client';
 
-import { ArrowRight, ChevronDown, ChevronLeft, House, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
+import { useId } from 'react';
 
 import { SocialLinks } from '@/components/layout/social-links';
 import { TrustBadges } from '@/components/layout/trust-badges';
 import { Switch } from '@/components/ui/switch';
 import { ErrorState, Skeleton } from '@/components/ui/states';
-import { PRICE_OPTIONS } from '@/config/site';
-import { locateCategory, type CategoryLocation } from '@/features/catalog/api';
-import { cn } from '@/lib/utils/cn';
+import { CategoryNavigator } from '@/features/catalog/category-navigator';
+import { PricePicker } from '@/features/posts/price-picker';
 import type { Category, ProductField } from '@/types/api';
 
 type ListingsSidebarProps = {
@@ -28,9 +28,7 @@ type ListingsSidebarProps = {
   onJustPhotoChange: (value: boolean) => void;
   minPrice: string;
   maxPrice: string;
-  onMinPriceChange: (value: string) => void;
-  onMaxPriceChange: (value: string) => void;
-  priceError: string | null;
+  onApplyPrice: (minPrice: string, maxPrice: string) => void;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
 };
@@ -39,63 +37,6 @@ function sortOptions(options: string[]) {
   const allNumeric = options.every((option) => option.trim() !== '' && Number.isFinite(Number(option)));
   if (!allNumeric) return options;
   return [...options].sort((a, b) => Number(b) - Number(a));
-}
-
-function CategoryTreeNode({
-  category,
-  depth,
-  activeId,
-  pathIds,
-  onSelectCategory,
-}: {
-  category: Category;
-  depth: number;
-  activeId: string | null;
-  pathIds: ReadonlySet<string>;
-  onSelectCategory: (categoryId: string) => void;
-}) {
-  const active = category._id === activeId;
-  const children = category.subCategories ?? [];
-  const hasChildren = children.length > 0;
-  const expanded = hasChildren && pathIds.has(category._id);
-
-  return (
-    <li className={cn('listings-category__item', active && 'listings-category__item--active')}>
-      <button
-        type="button"
-        className={cn(
-          depth === 0 ? 'listings-category__details' : 'listings-category__subitem',
-          depth > 0 && active && 'listings-category__subitem--active',
-        )}
-        aria-current={active ? 'true' : undefined}
-        onClick={() => onSelectCategory(category._id)}
-      >
-        {depth === 0 ? <House size={16} aria-hidden="true" /> : null}
-        <span>{category.title}</span>
-        {hasChildren ? (
-          <ChevronLeft
-            size={13}
-            className={cn('listings-category__chevron', expanded && 'listings-category__chevron--open')}
-            aria-hidden="true"
-          />
-        ) : null}
-      </button>
-      {expanded ? (
-        <ul className="listings-category__sublist">
-          {children.map((child) => (
-            <CategoryTreeNode
-              key={child._id}
-              category={child}
-              depth={depth + 1}
-              activeId={activeId}
-              pathIds={pathIds}
-              onSelectCategory={onSelectCategory}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
 }
 
 function CategoryNav({
@@ -114,11 +55,6 @@ function CategoryNav({
   | 'categoryId'
   | 'onSelectCategory'
 >) {
-  const location: CategoryLocation | null =
-    categoryId && categories ? locateCategory(categories, categoryId) : null;
-  const activeId = location?.selected._id ?? null;
-  const pathIds = new Set(location?.path.map((category) => category._id) ?? []);
-
   return (
     <div className="listings-sidebar__category">
       <span className="listings-sidebar__category-title">دسته‌بندی‌ها</span>
@@ -131,30 +67,11 @@ function CategoryNav({
       ) : categoriesError ? (
         <ErrorState compact message="دریافت دسته‌بندی‌ها انجام نشد." onRetry={onRetryCategories} />
       ) : categories?.length ? (
-        <ul className="listings-category-list">
-          {location ? (
-            <li>
-              <button
-                type="button"
-                className="listings-category__all"
-                onClick={() => onSelectCategory(null)}
-              >
-                <ArrowRight size={16} aria-hidden="true" />
-                <span>همه آگهی‌ها</span>
-              </button>
-            </li>
-          ) : null}
-          {(location ? [location.root] : categories).map((category) => (
-            <CategoryTreeNode
-              key={category._id}
-              category={category}
-              depth={0}
-              activeId={activeId}
-              pathIds={pathIds}
-              onSelectCategory={onSelectCategory}
-            />
-          ))}
-        </ul>
+        <CategoryNavigator
+          categories={categories}
+          appliedCategoryId={categoryId}
+          onApplyCategory={onSelectCategory}
+        />
       ) : (
         <p className="listings-sidebar__empty">دسته‌بندی‌ای ثبت نشده است.</p>
       )}
@@ -171,6 +88,8 @@ function FilterControl({
   value: string | boolean | undefined;
   onChange: (slug: string, value: string | boolean | null) => void;
 }) {
+  const selectId = useId();
+
   if (filter.type === 'checkbox') {
     return (
       <div className="listings-filter-row">
@@ -192,11 +111,11 @@ function FilterControl({
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
       <div className="filter-accordion__body">
-        <label className="sr-only" htmlFor={`filter-${filter.slug}`}>
+        <label className="sr-only" htmlFor={selectId}>
           {filter.name}
         </label>
         <select
-          id={`filter-${filter.slug}`}
+          id={selectId}
           className="filter-select"
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(filter.slug, event.target.value || null)}
@@ -224,9 +143,7 @@ export function ListingsSidebar(props: ListingsSidebarProps) {
     onJustPhotoChange,
     minPrice,
     maxPrice,
-    onMinPriceChange,
-    onMaxPriceChange,
-    priceError,
+    onApplyPrice,
     hasActiveFilters,
     onResetFilters,
   } = props;
@@ -257,55 +174,7 @@ export function ListingsSidebar(props: ListingsSidebarProps) {
           />
         ))}
 
-        <details className="filter-accordion">
-          <summary>
-            <span>قیمت</span>
-            <ChevronDown size={14} aria-hidden="true" />
-          </summary>
-          <div className="filter-accordion__body filter-price">
-            <div className="filter-price__row">
-              <label htmlFor="min-price-selectbox">حداقل</label>
-              <div className="filter-price__control">
-                <select
-                  id="min-price-selectbox"
-                  value={minPrice}
-                  onChange={(event) => onMinPriceChange(event.target.value)}
-                >
-                  <option value="default">بدون محدودیت</option>
-                  {PRICE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <span>تومان</span>
-              </div>
-            </div>
-            <div className="filter-price__row">
-              <label htmlFor="max-price-selectbox">حداکثر</label>
-              <div className="filter-price__control">
-                <select
-                  id="max-price-selectbox"
-                  value={maxPrice}
-                  onChange={(event) => onMaxPriceChange(event.target.value)}
-                >
-                  <option value="default">بدون محدودیت</option>
-                  {PRICE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <span>تومان</span>
-              </div>
-            </div>
-            {priceError ? (
-              <p className="filter-price__error" role="alert">
-                {priceError}
-              </p>
-            ) : null}
-          </div>
-        </details>
+        <PricePicker minPrice={minPrice} maxPrice={maxPrice} onApply={onApplyPrice} />
 
         <div className="listings-filter-row">
           <span>معاوضه</span>

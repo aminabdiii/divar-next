@@ -2,17 +2,23 @@
 
 import { ChevronDown, MapPin, Menu, Plus, X } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { HeaderSearch } from '@/components/layout/header-search';
+import { ErrorState, Skeleton } from '@/components/ui/states';
 import { UserMenu } from '@/features/auth/user-menu';
 import { CategoryMenu } from '@/features/catalog/category-menu';
+import { CategoryNavigator } from '@/features/catalog/category-navigator';
 import { useCategories } from '@/features/catalog/api';
 import { useCityStore } from '@/features/cities/store';
 import { useAuthStore } from '@/features/auth/store';
 import { useUiStore } from '@/features/ui/store';
+import {
+  categoryListingsHref,
+  getCategoryIdFromLocation,
+} from '@/features/posts/listings-params';
 
 export type HeaderVariant = 'full' | 'account' | 'plain' | 'support' | 'minimal';
 
@@ -32,13 +38,21 @@ export function SiteHeader({
 }) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileCategoryId, setMobileCategoryId] = useState<string | null>(null);
   const mobilePanelRef = useRef<HTMLDivElement>(null);
+  const categoryButtonRef = useRef<HTMLButtonElement>(null);
   const cities = useCityStore((state) => state.cities);
   const openCityModal = useUiStore((state) => state.openCityModal);
   const openLogin = useUiStore((state) => state.openLogin);
   const token = useAuthStore((state) => state.token);
   const router = useRouter();
-  const { data: categories } = useCategories();
+  const pathname = usePathname();
+  const {
+    data: categories,
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+    refetch: refetchCategories,
+  } = useCategories();
 
   const cityTitle =
     cities.length === 1 ? (cities[0]?.name ?? 'تهران') : `${cities.length.toLocaleString('fa-IR')} شهر`;
@@ -64,6 +78,22 @@ export function SiteHeader({
     };
   }, [mobileOpen]);
 
+  useEffect(() => {
+    if (!categoryOpen) return;
+    const trigger = categoryButtonRef.current;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setCategoryOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [categoryOpen]);
+
   const handleCreate = () => {
     setCategoryOpen(false);
     setMobileOpen(false);
@@ -71,9 +101,15 @@ export function SiteHeader({
     else openLogin();
   };
 
-  const goToCategory = (categoryId: string) => {
+  const openMobileMenu = () => {
+    setMobileCategoryId(getCategoryIdFromLocation(pathname, window.location.search));
+    setMobileOpen(true);
+  };
+
+  const goToCategory = (categoryId: string | null) => {
     setMobileOpen(false);
-    router.push(`/listings?categoryID=${encodeURIComponent(categoryId)}`);
+    const href = categoryListingsHref(categories, pathname, window.location.search, categoryId);
+    router.push(href);
   };
 
   return (
@@ -94,6 +130,7 @@ export function SiteHeader({
           {showCategory ? (
             <div className="site-header__category">
               <button
+                ref={categoryButtonRef}
                 type="button"
                 className="site-header__category-button"
                 onClick={() => setCategoryOpen((value) => !value)}
@@ -133,7 +170,7 @@ export function SiteHeader({
           <button
             type="button"
             className="site-header__menu-button"
-            onClick={() => setMobileOpen(true)}
+            onClick={openMobileMenu}
             aria-label="باز کردن منو"
             aria-expanded={mobileOpen}
             aria-controls="site-mobile-menu"
@@ -189,18 +226,30 @@ export function SiteHeader({
                 </Link>
               ))}
             </nav>
-            {showCategory && categories?.length ? (
+            {showCategory ? (
               <div className="mobile-menu__categories">
                 <p>دسته‌بندی‌ها</p>
-                <ul>
-                  {categories.map((category) => (
-                    <li key={category._id}>
-                      <button type="button" onClick={() => goToCategory(category._id)}>
-                        {category.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {categoriesLoading ? (
+                  <div className="mobile-menu__categories-skeleton" aria-hidden="true">
+                    {Array.from({ length: 4 }, (_, index) => (
+                      <Skeleton key={index} className="skeleton--category-row" />
+                    ))}
+                  </div>
+                ) : categoriesError ? (
+                  <ErrorState
+                    compact
+                    message="دریافت دسته‌بندی‌ها انجام نشد."
+                    onRetry={() => void refetchCategories()}
+                  />
+                ) : categories?.length ? (
+                  <CategoryNavigator
+                    categories={categories}
+                    appliedCategoryId={mobileCategoryId}
+                    onApplyCategory={goToCategory}
+                  />
+                ) : (
+                  <p className="mobile-menu__categories-empty">دسته‌بندی‌ای ثبت نشده است.</p>
+                )}
               </div>
             ) : null}
               </div>

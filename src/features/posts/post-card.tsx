@@ -13,7 +13,7 @@ export function PostCard({ post }: { post: PostSummary }) {
   const location = [post.city?.name, post.neighborhood?.name].filter(Boolean).join('، ');
 
   return (
-    <article className="product-card">
+    <article className={image ? 'product-card' : 'product-card product-card--no-image'}>
       <Link href={href} className="product-card__media" tabIndex={-1} aria-hidden="true">
         <PostPicture
           src={image ? mediaUrl(image.path) : null}

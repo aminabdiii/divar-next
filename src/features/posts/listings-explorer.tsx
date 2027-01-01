@@ -12,20 +12,17 @@ import { useCityStore } from '@/features/cities/store';
 import { ListingsSidebar } from '@/features/posts/listings-sidebar';
 import { PostCard, PostCardSkeleton } from '@/features/posts/post-card';
 import { usePosts } from '@/features/posts/api';
-import { formatNumber } from '@/lib/utils/format';
+import {
+  DEFAULT_PRICE,
+  applyCategoryToListingsState,
+  listingsSearchParams,
+  type ListingsState,
+} from '@/features/posts/listings-params';
+import { formatPriceSummary } from '@/features/posts/price';
+import { fieldValueToText, formatNumber } from '@/lib/utils/format';
 import type { PostsQuery } from '@/types/api';
 
-const DEFAULT_PRICE = 'default';
-
-function ListingsInner({
-  categoryId,
-  searchValue,
-  cityIds,
-}: {
-  categoryId: string | null;
-  searchValue: string;
-  cityIds: string;
-}) {
+function ListingsInner({ state, cityIds }: { state: ListingsState; cityIds: string }) {
   const router = useRouter();
   const {
     data: categories,
@@ -34,137 +31,163 @@ function ListingsInner({
     refetch: refetchCategories,
   } = useCategories();
 
-  const [page, setPage] = useState(1);
-  const [exchange, setExchange] = useState(false);
-  const [justPhoto, setJustPhoto] = useState(false);
-  const [minPrice, setMinPrice] = useState(DEFAULT_PRICE);
-  const [maxPrice, setMaxPrice] = useState(DEFAULT_PRICE);
-  const [dynamicFilters, setDynamicFilters] = useState<Record<string, string | boolean>>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const location = categoryId && categories ? locateCategory(categories, categoryId) : null;
+  const location = state.categoryId && categories ? locateCategory(categories, state.categoryId) : null;
   const filters = location?.selected.filters ?? [];
 
-  const priceError = useMemo(() => {
-    if (minPrice === DEFAULT_PRICE || maxPrice === DEFAULT_PRICE) return null;
-    return Number(minPrice) > Number(maxPrice) ? 'حداقل قیمت نباید بیشتر از حداکثر باشد.' : null;
-  }, [minPrice, maxPrice]);
-
   const priceParam = useMemo(() => {
-    if (priceError) return undefined;
-    if (minPrice === DEFAULT_PRICE && maxPrice === DEFAULT_PRICE) return undefined;
-    const low = minPrice === DEFAULT_PRICE ? '' : minPrice;
-    const high = maxPrice === DEFAULT_PRICE ? '' : maxPrice;
+    if (state.minPrice === DEFAULT_PRICE && state.maxPrice === DEFAULT_PRICE) return undefined;
+    const low = state.minPrice === DEFAULT_PRICE ? '' : state.minPrice;
+    const high = state.maxPrice === DEFAULT_PRICE ? '' : state.maxPrice;
     return `${low}|${high}`;
-  }, [minPrice, maxPrice, priceError]);
+  }, [state.minPrice, state.maxPrice]);
 
   const filterJson = useMemo(() => {
-    const entries = Object.entries(dynamicFilters).filter(([, value]) => value !== '');
+    const entries = Object.entries(state.dynamicFilters).filter(([, value]) => value !== '');
     return entries.length ? JSON.stringify(Object.fromEntries(entries)) : undefined;
-  }, [dynamicFilters]);
+  }, [state.dynamicFilters]);
 
   const query: PostsQuery = useMemo(
     () => ({
       city: cityIds || undefined,
       limit: 20,
-      page,
-      categoryId: categoryId ?? undefined,
-      search: searchValue || undefined,
-      exchange: exchange ? true : undefined,
+      page: state.page,
+      categoryId: state.categoryId ?? undefined,
+      search: state.searchValue || undefined,
+      exchange: state.exchange ? true : undefined,
+      hasPhoto: state.hasPhoto ? true : undefined,
       price: priceParam,
       filters: filterJson,
     }),
-    [cityIds, page, categoryId, searchValue, exchange, priceParam, filterJson],
+    [
+      cityIds,
+      state.page,
+      state.categoryId,
+      state.searchValue,
+      state.exchange,
+      state.hasPhoto,
+      priceParam,
+      filterJson,
+    ],
   );
 
   const { data, isLoading, isError, isFetching, refetch } = usePosts(query);
   const posts = data?.posts ?? [];
-  const visiblePosts = justPhoto ? posts.filter((post) => post.pics.length > 0) : posts;
   const pagination = data?.pagination;
 
   const hasActiveFilters =
-    exchange ||
-    justPhoto ||
-    minPrice !== DEFAULT_PRICE ||
-    maxPrice !== DEFAULT_PRICE ||
-    Object.keys(dynamicFilters).length > 0;
+    state.exchange ||
+    state.hasPhoto ||
+    state.minPrice !== DEFAULT_PRICE ||
+    state.maxPrice !== DEFAULT_PRICE ||
+    Object.keys(state.dynamicFilters).length > 0;
+
+  const commit = (patch: Partial<ListingsState>, options?: { scrollToTop?: boolean }) => {
+    const next = { ...state, ...patch };
+    const href = listingsSearchParams(next, window.location.search);
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (href === current) return;
+    router.push(href, { scroll: false });
+    if (options?.scrollToTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const resetFilters = () => {
-    setExchange(false);
-    setJustPhoto(false);
-    setMinPrice(DEFAULT_PRICE);
-    setMaxPrice(DEFAULT_PRICE);
-    setDynamicFilters({});
-    setPage(1);
+    commit({
+      exchange: false,
+      hasPhoto: false,
+      minPrice: DEFAULT_PRICE,
+      maxPrice: DEFAULT_PRICE,
+      dynamicFilters: {},
+      page: 1,
+    });
   };
 
   const selectCategory = (nextCategoryId: string | null) => {
     setFiltersOpen(false);
-    const params = new URLSearchParams(window.location.search);
-    if (nextCategoryId) params.set('categoryID', nextCategoryId);
-    else params.delete('categoryID');
-    params.delete('page');
-    const search = params.toString();
-    router.push(search ? `/listings?${search}` : '/listings');
+    const next = applyCategoryToListingsState(categories, state, nextCategoryId);
+    commit({
+      categoryId: next.categoryId,
+      dynamicFilters: next.dynamicFilters,
+      page: next.page,
+    });
   };
 
   const clearSearch = () => {
-    const params = new URLSearchParams(window.location.search);
-    params.delete('value');
-    params.delete('page');
-    const search = params.toString();
-    router.push(search ? `/listings?${search}` : '/listings');
+    commit({ searchValue: '', page: 1 });
   };
 
   const changePage = (nextPage: number) => {
-    setPage(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    commit({ page: nextPage }, { scrollToTop: true });
   };
+
+  const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+  if (state.exchange) {
+    activeChips.push({
+      key: 'exchange',
+      label: 'معاوضه',
+      onRemove: () => commit({ exchange: false, page: 1 }),
+    });
+  }
+  if (state.hasPhoto) {
+    activeChips.push({
+      key: 'hasPhoto',
+      label: 'فقط عکس دار',
+      onRemove: () => commit({ hasPhoto: false, page: 1 }),
+    });
+  }
+  const priceSummary = formatPriceSummary(state.minPrice, state.maxPrice);
+  if (priceSummary) {
+    activeChips.push({
+      key: 'price',
+      label: `قیمت: ${priceSummary}`,
+      onRemove: () =>
+        commit({ minPrice: DEFAULT_PRICE, maxPrice: DEFAULT_PRICE, page: 1 }),
+    });
+  }
+  for (const [slug, value] of Object.entries(state.dynamicFilters)) {
+    const field = filters.find((item) => item.slug === slug);
+    activeChips.push({
+      key: `filter-${slug}`,
+      label: `${field?.name ?? slug}: ${fieldValueToText(value)}`,
+      onRemove: () => {
+        const nextFilters = { ...state.dynamicFilters };
+        delete nextFilters[slug];
+        commit({ dynamicFilters: nextFilters, page: 1 });
+      },
+    });
+  }
 
   const sidebarProps = {
     categories,
     categoriesLoading,
     categoriesError,
     onRetryCategories: () => void refetchCategories(),
-    categoryId,
+    categoryId: state.categoryId,
     onSelectCategory: selectCategory,
     filters,
-    dynamicFilters,
+    dynamicFilters: state.dynamicFilters,
     onDynamicFilterChange: (slug: string, value: string | boolean | null) => {
-      setDynamicFilters((current) => {
-        const next = { ...current };
-        if (value === null) delete next[slug];
-        else next[slug] = value;
-        return next;
-      });
-      setPage(1);
+      const nextFilters = { ...state.dynamicFilters };
+      if (value === null) delete nextFilters[slug];
+      else nextFilters[slug] = value;
+      commit({ dynamicFilters: nextFilters, page: 1 });
     },
-    exchange,
-    onExchangeChange: (value: boolean) => {
-      setExchange(value);
-      setPage(1);
-    },
-    justPhoto,
-    onJustPhotoChange: (value: boolean) => {
-      setJustPhoto(value);
-      setPage(1);
-    },
-    minPrice,
-    maxPrice,
-    onMinPriceChange: (value: string) => {
-      setMinPrice(value);
-      setPage(1);
-    },
-    onMaxPriceChange: (value: string) => {
-      setMaxPrice(value);
-      setPage(1);
-    },
-    priceError,
+    exchange: state.exchange,
+    onExchangeChange: (value: boolean) => commit({ exchange: value, page: 1 }),
+    justPhoto: state.hasPhoto,
+    onJustPhotoChange: (value: boolean) => commit({ hasPhoto: value, page: 1 }),
+    minPrice: state.minPrice,
+    maxPrice: state.maxPrice,
+    onApplyPrice: (minPrice: string, maxPrice: string) =>
+      commit({ minPrice, maxPrice, page: 1 }),
     hasActiveFilters,
     onResetFilters: resetFilters,
   };
 
-  const heading = searchValue ? 'نتایج جستجو' : (location?.selected.title ?? 'همهٔ آگهی‌ها');
+  const heading = state.searchValue
+    ? 'نتایج جستجو'
+    : (location?.selected.title ?? 'همهٔ آگهی‌ها');
 
   return (
     <main id="main-content" className="listings-main">
@@ -196,11 +219,16 @@ function ListingsInner({
         >
           <SlidersHorizontal size={16} aria-hidden="true" />
           دسته‌ها و فیلترها
+          {activeChips.length ? (
+            <span className="listings-toolbar__count" aria-label={`${formatNumber(activeChips.length)} فیلتر فعال`}>
+              {formatNumber(activeChips.length)}
+            </span>
+          ) : null}
         </button>
-        {searchValue ? (
+        {state.searchValue ? (
           <div className="listings-search-note">
             <span>
-              نتایج جستجو برای «<strong>{searchValue}</strong>»
+              نتایج جستجو برای «<strong>{state.searchValue}</strong>»
             </span>
             <button type="button" onClick={clearSearch} aria-label="پاک کردن جستجو">
               <X size={16} aria-hidden="true" />
@@ -213,6 +241,26 @@ function ListingsInner({
           </span>
         ) : null}
       </div>
+
+      {activeChips.length ? (
+        <div className="listings-active-filters" aria-label="فیلترهای فعال">
+          {activeChips.map((chip) => (
+            <span key={chip.key} className="filter-chip">
+              <span>{chip.label}</span>
+              <button
+                type="button"
+                onClick={chip.onRemove}
+                aria-label={`حذف فیلتر ${chip.label}`}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          <button type="button" className="filter-chip__clear" onClick={resetFilters}>
+            حذف همه
+          </button>
+        </div>
+      ) : null}
 
       <div className="listings-layout">
         <div className="listings-layout__sidebar">
@@ -228,9 +276,9 @@ function ListingsInner({
             </div>
           ) : isError ? (
             <ErrorState message="دریافت آگهی‌ها انجام نشد." onRetry={() => void refetch()} />
-          ) : visiblePosts.length ? (
+          ) : posts.length ? (
             <div className="listings-grid">
-              {visiblePosts.map((post) => (
+              {posts.map((post) => (
                 <PostCard key={post._id} post={post} />
               ))}
             </div>
@@ -251,7 +299,7 @@ function ListingsInner({
 
           {pagination ? (
             <Pagination
-              page={page}
+              page={state.page}
               totalPages={pagination.totalPages}
               onChange={changePage}
               className="listings-pagination"
@@ -267,6 +315,23 @@ function ListingsInner({
         title="دسته‌ها و فیلترها"
         panelClassName="filters-drawer-panel"
         overlayClassName="filters-drawer-overlay"
+        footer={
+          <div className="filters-drawer-actions">
+            {hasActiveFilters ? (
+              <button type="button" className="btn btn--outline" onClick={resetFilters}>
+                <RotateCcw size={14} aria-hidden="true" />
+                حذف فیلترها
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => setFiltersOpen(false)}
+            >
+              مشاهده نتایج
+            </button>
+          </div>
+        }
       >
         <ListingsSidebar {...sidebarProps} />
       </Modal>
@@ -274,22 +339,9 @@ function ListingsInner({
   );
 }
 
-export function ListingsExplorer({
-  categoryId,
-  searchValue,
-}: {
-  categoryId: string | null;
-  searchValue: string;
-}) {
-  const cities = useCityStore((state) => state.cities);
+export function ListingsExplorer({ state }: { state: ListingsState }) {
+  const cities = useCityStore((store) => store.cities);
   const cityIds = cities.map((city) => city.id).join('|');
 
-  return (
-    <ListingsInner
-      key={`${categoryId ?? 'all'}|${searchValue}|${cityIds}`}
-      categoryId={categoryId}
-      searchValue={searchValue}
-      cityIds={cityIds}
-    />
-  );
+  return <ListingsInner state={state} cityIds={cityIds} />;
 }
