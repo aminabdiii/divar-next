@@ -1,5 +1,15 @@
 const serverBase = (process.env.API_URL ?? 'http://127.0.0.1:4180').replace(/\/+$/, '');
 
+export class ServerApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message = `API request failed with status ${status}`) {
+    super(message);
+    this.name = 'ServerApiError';
+    this.status = status;
+  }
+}
+
 type ServerFetchOptions = {
   token?: string;
   query?: Record<string, string | number | boolean | undefined>;
@@ -19,14 +29,20 @@ export async function serverFetch<T>(
   }
   const search = params.toString();
   const url = `${serverBase}${normalizedPath}${search ? `?${search}` : ''}`;
-  const response = await fetch(url, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    cache: revalidate === undefined ? 'no-store' : undefined,
-    next: revalidate === undefined ? undefined : { revalidate },
-  });
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      cache: revalidate === undefined ? 'no-store' : undefined,
+      next: revalidate === undefined ? undefined : { revalidate },
+    });
+  } catch {
+    throw new ServerApiError(0, 'API request failed');
+  }
 
   if (!response.ok) {
-    throw new Error(`API request failed with status ${response.status}`);
+    throw new ServerApiError(response.status);
   }
 
   const payload = (await response.json()) as { data: T };
