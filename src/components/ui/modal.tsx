@@ -27,7 +27,59 @@ type ModalProps = {
   hideCloseButton?: boolean;
   closeLabel?: string;
   describedBy?: string;
+  fullscreenOnMobile?: boolean;
 };
+
+type BodyLockSnapshot = {
+  htmlOverflow: string;
+  bodyOverflow: string;
+  bodyPaddingInlineEnd: string;
+  scrollbarWidth: string;
+};
+
+const openModals: symbol[] = [];
+let bodyLockSnapshot: BodyLockSnapshot | null = null;
+
+function lockBodyScroll() {
+  if (typeof document === 'undefined' || bodyLockSnapshot) return;
+  const html = document.documentElement;
+  const body = document.body;
+  const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
+  const computedPadding = Number.parseFloat(window.getComputedStyle(body).paddingInlineEnd) || 0;
+
+  bodyLockSnapshot = {
+    htmlOverflow: html.style.overflow,
+    bodyOverflow: body.style.overflow,
+    bodyPaddingInlineEnd: body.style.paddingInlineEnd,
+    scrollbarWidth: html.style.getPropertyValue('--modal-scrollbar-width'),
+  };
+
+  html.style.overflow = 'hidden';
+  body.style.overflow = 'hidden';
+  if (scrollbarWidth > 0) {
+    body.style.paddingInlineEnd = `${computedPadding + scrollbarWidth}px`;
+    html.style.setProperty('--modal-scrollbar-width', `${scrollbarWidth}px`);
+  }
+  html.classList.add('modal-scroll-locked');
+}
+
+function unlockBodyScroll() {
+  if (typeof document === 'undefined' || !bodyLockSnapshot) return;
+  const html = document.documentElement;
+  const body = document.body;
+  const snapshot = bodyLockSnapshot;
+  bodyLockSnapshot = null;
+
+  html.style.overflow = snapshot.htmlOverflow;
+  body.style.overflow = snapshot.bodyOverflow;
+  body.style.paddingInlineEnd = snapshot.bodyPaddingInlineEnd;
+  if (snapshot.scrollbarWidth) {
+    html.style.setProperty('--modal-scrollbar-width', snapshot.scrollbarWidth);
+  } else {
+    html.style.removeProperty('--modal-scrollbar-width');
+  }
+  html.classList.remove('modal-scroll-locked');
+}
 
 export function Modal({
   open,
@@ -41,6 +93,7 @@ export function Modal({
   hideCloseButton = false,
   closeLabel = 'بستن',
   describedBy,
+  fullscreenOnMobile = false,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -52,9 +105,11 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
+    const modalId = Symbol('modal');
+    openModals.push(modalId);
+    if (openModals.length === 1) lockBodyScroll();
+
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
 
     const panel = panelRef.current;
     if (panel) {
@@ -64,6 +119,7 @@ export function Modal({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (openModals[openModals.length - 1] !== modalId) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
@@ -94,7 +150,9 @@ export function Modal({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      const index = openModals.indexOf(modalId);
+      if (index !== -1) openModals.splice(index, 1);
+      if (openModals.length === 0) unlockBodyScroll();
       previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [open]);
@@ -110,13 +168,22 @@ export function Modal({
 
   return createPortal(
     <div
-      className={cn('modal-overlay', overlayClassName)}
+      className={cn(
+        'modal-overlay',
+        fullscreenOnMobile && 'modal-overlay--fullscreen-mobile',
+        overlayClassName,
+      )}
       onMouseDown={handleOverlayMouseDown}
       role="presentation"
     >
       <div
         ref={panelRef}
-        className={cn('modal-panel', className, panelClassName)}
+        className={cn(
+          'modal-panel',
+          fullscreenOnMobile && 'modal-panel--fullscreen-mobile',
+          className,
+          panelClassName,
+        )}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

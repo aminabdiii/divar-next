@@ -993,15 +993,28 @@ textarea::placeholder {
    Modal primitives
    ========================================================================== */
 
+html.modal-scroll-locked .site-header {
+  inset-inline-end: var(--modal-scrollbar-width, 0px);
+}
+
 .modal-overlay {
   position: fixed;
-  inset: 0;
+  inset-inline: 0;
+  top: 0;
   z-index: 10000;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 80px 16px 40px;
-  overflow-y: auto;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding:
+    max(24px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: rgba(28, 20, 14, 0.56);
   backdrop-filter: blur(4px);
   animation: overlay-in var(--transition-base) ease both;
@@ -1015,9 +1028,14 @@ textarea::placeholder {
 
 .modal-panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 490px;
   max-width: 100%;
-  margin: auto 0;
+  max-height: 100%;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
   background: var(--surface);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-modal);
@@ -1036,6 +1054,7 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 12px;
   padding: 22px 26px;
   border-bottom: 1px solid var(--border-soft);
@@ -1074,13 +1093,21 @@ textarea::placeholder {
 }
 
 .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 26px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-shrink: 0;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 18px 26px;
   border-top: 1px solid var(--border-soft);
@@ -1091,8 +1118,6 @@ textarea::placeholder {
 /* Alert / confirm dialog */
 .dialog-overlay {
   z-index: 10050;
-  align-items: center;
-  padding-top: 40px;
 }
 
 .dialog-panel {
@@ -1444,6 +1469,14 @@ textarea::placeholder {
     margin-bottom: 20px;
   }
 
+  .modal-overlay {
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+
   .modal-body,
   .modal-header,
   .modal-footer {
@@ -1453,6 +1486,35 @@ textarea::placeholder {
 
   .status-card {
     padding: 36px 22px;
+  }
+}
+
+@media (max-width: 680px), (max-height: 520px) and (max-width: 1024px) {
+  .modal-overlay--fullscreen-mobile {
+    padding: 0;
+  }
+
+  .modal-overlay--fullscreen-mobile .modal-panel--fullscreen-mobile {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+  }
+
+  .modal-overlay--fullscreen-mobile .modal-panel--fullscreen-mobile .modal-header {
+    padding-top: max(22px, env(safe-area-inset-top));
+    border-radius: 0;
+  }
+
+  .modal-overlay--fullscreen-mobile .modal-panel--fullscreen-mobile .modal-body {
+    padding-right: max(20px, env(safe-area-inset-right));
+    padding-left: max(20px, env(safe-area-inset-left));
+  }
+
+  .modal-overlay--fullscreen-mobile .modal-panel--fullscreen-mobile .modal-footer {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+    border-radius: 0;
   }
 }
 

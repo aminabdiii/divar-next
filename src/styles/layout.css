@@ -1018,26 +1018,19 @@
    City modal
    ========================================================================== */
 
-.city-modal-overlay {
-  padding-top: 56px;
-  align-items: flex-start;
-}
-
 .city-modal-panel {
   width: 540px;
-  height: min(720px, calc(100vh - 96px));
   padding: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
 }
 
-.city-modal-panel .modal-body {
+.city-modal-panel .modal-body,
+.modal-overlay--fullscreen-mobile .modal-panel--fullscreen-mobile.city-modal-panel .modal-body {
   padding: 0;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .city-modal-content {
@@ -1049,6 +1042,7 @@
 }
 
 .city-modal-header {
+  flex-shrink: 0;
   padding: 24px 26px 18px;
   border-bottom: 1px solid var(--border-soft);
   z-index: 1;
@@ -1169,10 +1163,13 @@
 .city-modal-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 26px 18px;
   scrollbar-width: thin;
   scrollbar-color: var(--neutral-300) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
 .city-modal-skeletons {
@@ -1256,6 +1253,7 @@
 .city-modal-footer {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 10px;
   padding: 16px 26px;
   border-top: 1px solid var(--border-soft);
@@ -1394,21 +1392,9 @@
     gap: 6px 16px;
   }
 
-  .modal-overlay {
-    padding: 36px 12px 24px;
-  }
-
   .login-modal-panel,
   .city-modal-panel {
     width: 100%;
-  }
-
-  .city-modal-overlay {
-    padding-top: 20px;
-  }
-
-  .city-modal-panel {
-    height: calc(100vh - 40px);
   }
 
   .city-modal-list {
@@ -1421,6 +1407,23 @@
 
   .city-modal-footer {
     padding: 14px 18px;
+  }
+
+  .modal-panel--fullscreen-mobile .city-modal-header {
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-right: max(18px, env(safe-area-inset-right));
+    padding-left: max(18px, env(safe-area-inset-left));
+  }
+
+  .modal-panel--fullscreen-mobile .city-modal-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    padding-right: max(18px, env(safe-area-inset-right));
+    padding-left: max(18px, env(safe-area-inset-left));
+  }
+
+  .modal-panel--fullscreen-mobile .city-modal-list {
+    padding-right: max(18px, env(safe-area-inset-right));
+    padding-left: max(18px, env(safe-area-inset-left));
   }
 
   .header-search__dropdown {

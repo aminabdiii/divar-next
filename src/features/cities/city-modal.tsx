@@ -234,8 +234,8 @@ export function CityModal() {
       open={open}
       onClose={closeCityModal}
       hideCloseButton
+      fullscreenOnMobile
       panelClassName="city-modal-panel"
-      overlayClassName="city-modal-overlay"
     >
       <CityModalContent onClose={closeCityModal} />
     </Modal>
