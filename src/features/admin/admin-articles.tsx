@@ -5,27 +5,44 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useDialog } from '@/components/ui/alert-dialog';
-import { Modal } from '@/components/ui/modal';
-import { ErrorState, Skeleton, Spinner } from '@/components/ui/states';
+import { Pagination } from '@/components/ui/pagination';
+import { Spinner } from '@/components/ui/states';
+import {
+  AdminActionButton,
+  EntityCell,
+  LtrText,
+  RowActions,
+} from '@/features/admin/admin-cells';
+import { AdminTable, TableState, type AdminTableColumn } from '@/features/admin/admin-table';
 import {
   useAdminUsers,
   useCreateArticle,
   useDeleteArticle,
   useUpdateArticle,
 } from '@/features/admin/api';
+import { AdminFormModal } from '@/features/admin/admin-modal';
 import { articleSchema, type ArticleValues } from '@/features/admin/schemas';
 import { useSupportArticles, useSupportCategories } from '@/features/support/api';
 import type { Article } from '@/types/api';
+
+const ARTICLE_COLUMNS: AdminTableColumn[] = [
+  { key: 'title', label: 'عنوان مقاله', className: 'admin-table__col--title' },
+  { key: 'author', label: 'نویسنده' },
+  { key: 'actions', label: 'عملیات', className: 'admin-table__col--actions' },
+];
 
 function ArticleForm({
   article,
   onDone,
   onCancel,
+  inModal = false,
 }: {
   article?: Article;
   onDone: () => void;
   onCancel?: () => void;
+  inModal?: boolean;
 }) {
+  const formId = article ? `article-edit-form-${article._id}` : 'article-create-form';
   const dialog = useDialog();
   const createArticle = useCreateArticle();
   const updateArticle = useUpdateArticle();
@@ -73,8 +90,8 @@ function ArticleForm({
     }
   });
 
-  return (
-    <form className="admin-form" onSubmit={onSubmit} noValidate>
+  const form = (
+    <form id={formId} className="admin-form" onSubmit={onSubmit} noValidate>
       <div className="register-group">
         <label className="register-label" htmlFor={`article-title-${article?._id ?? 'new'}`}>
           تیتر مقاله
@@ -159,34 +176,53 @@ function ArticleForm({
         ) : null}
       </div>
 
-      <div className="admin-form__actions">
-        {onCancel ? (
-          <button type="button" className="btn btn--outline" onClick={onCancel} disabled={pending}>
-            انصراف
+      {!inModal ? (
+        <div className="admin-form__actions">
+          {onCancel ? (
+            <button type="button" className="btn btn--outline" onClick={onCancel} disabled={pending}>
+              انصراف
+            </button>
+          ) : null}
+          <button type="submit" className="btn btn--primary" disabled={pending}>
+            {pending ? <Spinner className="spinner--light" /> : 'تایید'}
           </button>
-        ) : null}
-        <button type="submit" className="btn btn--primary" disabled={pending}>
-          {pending ? <Spinner className="spinner--light" /> : 'تایید'}
-        </button>
-      </div>
+        </div>
+      ) : null}
     </form>
+  );
+
+  if (!inModal) return form;
+
+  return (
+    <AdminFormModal
+      title="ویرایش مقاله"
+      onClose={onCancel ?? onDone}
+      formId={formId}
+      pending={pending}
+    >
+      {form}
+    </AdminFormModal>
   );
 }
 
 export function AdminArticles() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editingArticle, setEditingArticle] = useState<Article | null>(null);
+  const [page, setPage] = useState(1);
   const dialog = useDialog();
-  const { data, isLoading, isError, refetch } = useSupportArticles({ page: 1, limit: 100 });
-  const { data: usersData } = useAdminUsers(1, 100);
+  const { data, isLoading, isError, refetch, isFetching } = useSupportArticles({ page, limit: 100 });
+  const { data: usersData, isLoading: usersLoading } = useAdminUsers(1, 100);
   const deleteArticle = useDeleteArticle();
   const articles = data?.articles ?? [];
+  const totalPages = data?.totalPages ?? 0;
+  const deletingId = deleteArticle.isPending ? deleteArticle.variables : null;
   const userPhones = new Map((usersData?.users ?? []).map((user) => [user._id, user.phone]));
 
   const remove = async (article: Article) => {
+    if (deleteArticle.isPending) return;
     const confirmed = await dialog.confirm({
-      title: 'آیا از حذف این مقاله اطمینان دارید؟',
-      message: `مقاله «${article.title}» برای همیشه حذف می‌شود.`,
+      title: `آیا از حذف مقاله «${article.title}» اطمینان دارید؟`,
+      message: 'این مقاله برای همیشه حذف می‌شود.',
       confirmLabel: 'بله، حذف کن',
       cancelLabel: 'خیر',
       tone: 'warning',
@@ -195,6 +231,7 @@ export function AdminArticles() {
     if (!confirmed) return;
     try {
       await deleteArticle.mutateAsync(article._id);
+      if (articles.length === 1 && page > 1) setPage(page - 1);
       await dialog.alert({ title: 'مقاله با موفقیت حذف شد.', tone: 'success' });
     } catch (error) {
       await dialog.alert({
@@ -229,68 +266,94 @@ export function AdminArticles() {
         ) : null}
       </section>
 
-      {isLoading ? (
-        <div aria-hidden="true">
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="skeleton--table-row" />
-          ))}
-        </div>
-      ) : isError ? (
-        <ErrorState message="دریافت فهرست مقالات انجام نشد." onRetry={() => void refetch()} />
-      ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>تیتر</th>
-                <th>نویسنده</th>
-                <th>ویرایش</th>
-                <th>حذف</th>
-              </tr>
-            </thead>
-            <tbody>
-              {articles.map((article) => (
-                <tr key={article._id}>
-                  <td>
-                    <span className="admin-table__title">{article.title}</span>
-                  </td>
-                  <td dir="ltr">{article.author ? (userPhones.get(article.author) ?? '—') : '—'}</td>
-                  <td>
-                    <button type="button" className="admin-action-btn" onClick={() => setEditingArticle(article)}>
+      <AdminTable
+        caption="فهرست مقالات"
+        columns={ARTICLE_COLUMNS}
+        minWidth={680}
+        busy={isFetching}
+      >
+        {isLoading ? (
+          <TableState colSpan={ARTICLE_COLUMNS.length} kind="loading" rows={5} />
+        ) : isError ? (
+          <TableState
+            colSpan={ARTICLE_COLUMNS.length}
+            kind="error"
+            message="دریافت فهرست مقالات انجام نشد."
+            onRetry={() => void refetch()}
+          />
+        ) : articles.length ? (
+          articles.map((article) => {
+            const phone = article.author ? userPhones.get(article.author) : undefined;
+            return (
+              <tr key={article._id}>
+                <td>
+                  <EntityCell title={article.title} titleTitle={article.title} />
+                </td>
+                <td>
+                  {!article.author ? (
+                    '—'
+                  ) : usersLoading ? (
+                    <span className="admin-cell-muted">در حال بارگذاری…</span>
+                  ) : phone ? (
+                    <LtrText>{phone}</LtrText>
+                  ) : (
+                    <span className="admin-author-fallback" title={article.author}>
+                      <span className="admin-author-fallback__label">شناسه نویسنده</span>
+                      <LtrText className="admin-author-fallback__id" title={article.author}>
+                        {article.author}
+                      </LtrText>
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <RowActions label={`عملیات ${article.title}`}>
+                    <AdminActionButton
+                      aria-label={`ویرایش ${article.title}`}
+                      onClick={() => setEditingArticle(article)}
+                    >
                       ویرایش
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="admin-action-btn admin-action-btn--danger"
+                    </AdminActionButton>
+                    <AdminActionButton
+                      danger
+                      aria-label={`حذف ${article.title}`}
                       onClick={() => void remove(article)}
+                      pending={deletingId === article._id}
                       disabled={deleteArticle.isPending}
                     >
                       حذف
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {!articles.length ? (
-                <tr>
-                  <td colSpan={4}>مقاله‌ای ثبت نشده است.</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      )}
+                    </AdminActionButton>
+                  </RowActions>
+                </td>
+              </tr>
+            );
+          })
+        ) : (
+          <TableState
+            colSpan={ARTICLE_COLUMNS.length}
+            kind="empty"
+            message="مقاله‌ای ثبت نشده است."
+          />
+        )}
+      </AdminTable>
+
+      {!isLoading && !isError ? (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onChange={setPage}
+          className="admin-pagination"
+          label="صفحه‌بندی مقالات"
+        />
+      ) : null}
 
       {editingArticle ? (
-        <Modal open onClose={() => setEditingArticle(null)} title="ویرایش مقاله" panelClassName="admin-modal-panel">
-          <ArticleForm
-            key={editingArticle._id}
-            article={editingArticle}
-            onDone={() => setEditingArticle(null)}
-            onCancel={() => setEditingArticle(null)}
-          />
-        </Modal>
+        <ArticleForm
+          key={editingArticle._id}
+          article={editingArticle}
+          inModal
+          onDone={() => setEditingArticle(null)}
+          onCancel={() => setEditingArticle(null)}
+        />
       ) : null}
     </div>
   );

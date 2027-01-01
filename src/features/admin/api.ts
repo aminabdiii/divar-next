@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from '@/lib/api/client';
 import { useAuthStore } from '@/features/auth/store';
@@ -48,6 +48,7 @@ export function useAdminUsers(page: number, limit = 10) {
   return useQuery({
     queryKey: [...adminKeys.users(page, limit), token],
     queryFn: () => getAdminUsers(page, limit, token),
+    placeholderData: keepPreviousData,
     enabled: Boolean(token),
   });
 }

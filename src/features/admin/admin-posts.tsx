@@ -1,14 +1,26 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useDialog } from '@/components/ui/alert-dialog';
-import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
-import { ErrorState, Skeleton, Spinner } from '@/components/ui/states';
+import {
+  AdminActionButton,
+  EntityCell,
+  LtrText,
+  RowActions,
+  StatusBadge,
+} from '@/features/admin/admin-cells';
+import { AdminFormModal } from '@/features/admin/admin-modal';
+import {
+  AdminTable,
+  AdminToolbar,
+  TableState,
+  type AdminTableColumn,
+} from '@/features/admin/admin-table';
 import {
   adminPostSchema,
   type AdminPostValues,
@@ -25,6 +37,14 @@ const STATUS_OPTIONS: Array<{ value: '' | PostStatus; label: string }> = [
   { value: 'rejected', label: 'رد شده' },
 ];
 
+const POST_COLUMNS: AdminTableColumn[] = [
+  { key: 'title', label: 'عنوان', className: 'admin-table__col--title' },
+  { key: 'user', label: 'کاربر' },
+  { key: 'category', label: 'دسته‌بندی' },
+  { key: 'status', label: 'وضعیت' },
+  { key: 'actions', label: 'عملیات', className: 'admin-table__col--actions' },
+];
+
 function AdminPostEditModal({
   post,
   onClose,
@@ -35,8 +55,17 @@ function AdminPostEditModal({
   onSaved: () => void;
 }) {
   const dialog = useDialog();
+  const queryClient = useQueryClient();
+  const token = useAuthStore((state) => state.token);
   const updatePost = useUpdatePost();
   const updateStatus = useUpdatePostStatus();
+  const [saving, setSaving] = useState(false);
+  const [savedDetails, setSavedDetails] = useState<{
+    title: string;
+    description: string;
+    price: number;
+  } | null>(null);
+  const [actualStatus, setActualStatus] = useState<PostStatus>(post.status);
   const {
     register,
     handleSubmit,
@@ -51,30 +80,107 @@ function AdminPostEditModal({
     },
   });
 
-  const pending = updatePost.isPending || updateStatus.isPending;
+  const pending = saving || updatePost.isPending || updateStatus.isPending;
 
   const onSubmit = handleSubmit(async (values) => {
+    if (pending) return;
+    setSaving(true);
     try {
-      await updatePost.mutateAsync({
-        id: post._id,
+      const nextDetails = {
         title: values.title,
         description: values.description,
         price: Number(values.price),
-      });
-      await updateStatus.mutateAsync({ id: post._id, status: values.status });
+      };
+      const baseDetails = savedDetails ?? {
+        title: post.title,
+        description: post.description,
+        price: post.price,
+      };
+      const detailsChanged =
+        nextDetails.title !== baseDetails.title ||
+        nextDetails.description !== baseDetails.description ||
+        nextDetails.price !== baseDetails.price;
+      const statusChanged = values.status !== actualStatus;
+
+      if (!detailsChanged && !statusChanged) {
+        await dialog.alert({ title: 'تغییری برای ذخیره وجود ندارد.', tone: 'info' });
+        return;
+      }
+
+      let detailsSavedNow = false;
+      if (detailsChanged) {
+        try {
+          await updatePost.mutateAsync({ id: post._id, ...nextDetails });
+          setSavedDetails(nextDetails);
+          detailsSavedNow = true;
+        } catch (error) {
+          await dialog.alert({
+            title: error instanceof Error ? error.message : 'ذخیره اطلاعات آگهی انجام نشد.',
+            tone: 'error',
+          });
+          return;
+        }
+      }
+
+      if (statusChanged) {
+        try {
+          await updateStatus.mutateAsync({ id: post._id, status: values.status });
+          setActualStatus(values.status);
+        } catch (error) {
+          let currentStatus = actualStatus;
+          try {
+            if (token) {
+              const fresh = await getPost(post._id, token);
+              currentStatus = fresh.post.status;
+              setActualStatus(currentStatus);
+            }
+          } catch {
+            // Keep the last known status when the re-read also fails.
+          }
+          void queryClient.invalidateQueries({ queryKey: ['posts'] });
+          void queryClient.invalidateQueries({ queryKey: ['admin'] });
+          const currentLabel = postStatusMeta[currentStatus]?.label ?? currentStatus;
+
+          if (currentStatus === values.status) {
+            await dialog.alert({ title: 'تغییرات آگهی با موفقیت اعمال شد.', tone: 'success' });
+            onSaved();
+            return;
+          }
+
+          const detailsPersisted = detailsSavedNow || Boolean(savedDetails);
+          if (detailsPersisted) {
+            await dialog.alert({
+              title: 'اطلاعات آگهی ذخیره شد، اما تغییر وضعیت انجام نشد.',
+              message: `وضعیت فعلی آگهی در سرور «${currentLabel}» است. تلاش مجدد فقط تغییر وضعیت را ارسال می‌کند.`,
+              tone: 'warning',
+            });
+          } else {
+            await dialog.alert({
+              title: error instanceof Error ? error.message : 'تغییر وضعیت آگهی انجام نشد.',
+              message: `وضعیت فعلی آگهی در سرور «${currentLabel}» است.`,
+              tone: 'error',
+            });
+          }
+          return;
+        }
+      }
+
       await dialog.alert({ title: 'تغییرات آگهی با موفقیت اعمال شد.', tone: 'success' });
       onSaved();
-    } catch (error) {
-      await dialog.alert({
-        title: error instanceof Error ? error.message : 'ویرایش آگهی انجام نشد.',
-        tone: 'error',
-      });
+    } finally {
+      setSaving(false);
     }
   });
 
   return (
-    <Modal open onClose={onClose} title="ویرایش آگهی" panelClassName="admin-modal-panel">
-      <form className="admin-form" onSubmit={onSubmit} noValidate>
+    <AdminFormModal
+      title="ویرایش آگهی"
+      onClose={onClose}
+      formId="admin-post-form"
+      pending={pending}
+      submitLabel="ذخیره تغییرات"
+    >
+      <form id="admin-post-form" className="admin-form" onSubmit={onSubmit} noValidate>
         <div className="register-group">
           <label className="register-label" htmlFor="admin-post-title">
             عنوان آگهی
@@ -123,6 +229,9 @@ function AdminPostEditModal({
             <option value="published">منتشر شده</option>
             <option value="rejected">رد شده</option>
           </select>
+          <p className="admin-form__note" role="status">
+            وضعیت فعلی در سرور: {postStatusMeta[actualStatus]?.label ?? actualStatus}
+          </p>
         </div>
 
         <div className="register-group">
@@ -145,17 +254,8 @@ function AdminPostEditModal({
         </div>
 
         <p className="admin-form__note">قیمت فعلی: {formatPrice(post.price)}</p>
-
-        <div className="admin-form__actions">
-          <button type="button" className="btn btn--outline" onClick={onClose} disabled={pending}>
-            انصراف
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={pending}>
-            {pending ? <Spinner className="spinner--light" /> : 'ذخیره تغییرات'}
-          </button>
-        </div>
       </form>
-    </Modal>
+    </AdminFormModal>
   );
 }
 
@@ -181,10 +281,14 @@ export function AdminPosts() {
     })),
   });
 
+  const totalPages = data?.pagination.totalPages ?? 0;
+  const deletingId = deletePost.isPending ? deletePost.variables : null;
+
   const remove = async (post: PostSummary) => {
+    if (deletePost.isPending) return;
     const confirmed = await dialog.confirm({
-      title: 'آیا از حذف این آگهی اطمینان دارید؟',
-      message: `آگهی «${post.title}» و عکس‌های آن برای همیشه حذف می‌شوند.`,
+      title: `آیا از حذف آگهی «${post.title}» اطمینان دارید؟`,
+      message: 'این آگهی و عکس‌های آن برای همیشه حذف می‌شوند.',
       confirmLabel: 'بله، حذف کن',
       cancelLabel: 'خیر',
       tone: 'warning',
@@ -207,7 +311,7 @@ export function AdminPosts() {
     <div>
       <div className="admin-page-head">
         <h1 className="admin-page-title">آگهی‌ها</h1>
-        <div className="admin-filter">
+        <AdminToolbar label="فیلتر آگهی‌ها">
           <label htmlFor="admin-post-status-filter">وضعیت:</label>
           <select
             id="admin-post-status-filter"
@@ -223,78 +327,132 @@ export function AdminPosts() {
               </option>
             ))}
           </select>
-        </div>
+        </AdminToolbar>
       </div>
 
-      {isLoading ? (
-        <div aria-hidden="true">
-          {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="skeleton--table-row" />
-          ))}
-        </div>
-      ) : isError ? (
-        <ErrorState message="دریافت فهرست آگهی‌ها انجام نشد." onRetry={() => void refetch()} />
-      ) : (
-        <div aria-busy={isFetching}>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>تیتر</th>
-                  <th>کاربر</th>
-                  <th>دسته‌بندی</th>
-                  <th>وضعیت</th>
-                  <th>ویرایش</th>
-                  <th>حذف</th>
-                </tr>
-              </thead>
-              <tbody>
-                {posts.map((post, index) => {
-                  const status = postStatusMeta[post.status] ?? postStatusMeta.pending;
-                  const detail = details[index]?.data;
-                  return (
-                    <tr key={post._id}>
-                      <td>
-                        <span className="admin-table__title">{post.title}</span>
-                      </td>
-                      <td dir="ltr">{detail?.creator?.phone ?? '—'}</td>
-                      <td>{post.category?.title ?? '—'}</td>
-                      <td className={status.className}>{status.label}</td>
-                      <td>
-                        <button type="button" className="admin-action-btn" onClick={() => setEditingPost(post)}>
-                          ویرایش
-                        </button>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="admin-action-btn admin-action-btn--danger"
-                          onClick={() => void remove(post)}
-                          disabled={deletePost.isPending}
-                        >
-                          حذف
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {!posts.length ? (
-                  <tr>
-                    <td colSpan={6}>آگهی‌ای با این مشخصات پیدا نشد.</td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={page}
-            totalPages={data?.pagination.totalPages ?? 0}
-            onChange={setPage}
-            className="admin-pagination"
-            label="صفحه‌بندی آگهی‌ها"
+      <AdminTable
+        caption="فهرست آگهی‌ها"
+        columns={POST_COLUMNS}
+        minWidth={760}
+        busy={isFetching}
+      >
+        {isLoading ? (
+          <TableState colSpan={POST_COLUMNS.length} kind="loading" rows={6} />
+        ) : isError ? (
+          <TableState
+            colSpan={POST_COLUMNS.length}
+            kind="error"
+            message="دریافت فهرست آگهی‌ها انجام نشد."
+            onRetry={() => void refetch()}
           />
-        </div>
-      )}
+        ) : posts.length ? (
+          posts.map((post, index) => {
+            const detailQuery = details[index];
+            const creator = detailQuery?.data?.creator;
+            return (
+              <tr key={post._id}>
+                <td>
+                  <EntityCell
+                    title={post.title}
+                    href={`/listings/${post._id}`}
+                    titleTitle={post.title}
+                    clampTitle
+                    image={{ src: post.pics?.[0]?.path, alt: '' }}
+                  />
+                </td>
+                <td>
+                  {detailQuery?.isLoading ? (
+                    <span className="admin-cell-muted">در حال بارگذاری…</span>
+                  ) : detailQuery?.isError ? (
+                    <span className="admin-cell-error">
+                      <span>دریافت کاربر ناموفق بود</span>
+                      <button
+                        type="button"
+                        className="admin-link-btn"
+                        onClick={() => void detailQuery.refetch()}
+                        aria-label={`تلاش مجدد دریافت کاربر برای ${post.title}`}
+                      >
+                        تلاش مجدد
+                      </button>
+                    </span>
+                  ) : creator?.phone ? (
+                    <LtrText>{creator.phone}</LtrText>
+                  ) : creator?._id ? (
+                    <span className="admin-author-fallback">
+                      <span className="admin-author-fallback__label">شناسه</span>
+                      <LtrText
+                        className="admin-author-fallback__id"
+                        title={creator._id}
+                      >
+                        {creator._id}
+                      </LtrText>
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td>{post.category?.title || '—'}</td>
+                <td>
+                  <StatusBadge status={post.status} />
+                </td>
+                <td>
+                  <RowActions label={`عملیات ${post.title}`}>
+                    <AdminActionButton
+                      aria-label={`ویرایش ${post.title}`}
+                      onClick={() => setEditingPost(post)}
+                    >
+                      ویرایش
+                    </AdminActionButton>
+                    <AdminActionButton
+                      danger
+                      aria-label={`حذف ${post.title}`}
+                      onClick={() => void remove(post)}
+                      pending={deletingId === post._id}
+                      disabled={deletePost.isPending}
+                    >
+                      حذف
+                    </AdminActionButton>
+                  </RowActions>
+                </td>
+              </tr>
+            );
+          })
+        ) : (
+          <TableState
+            colSpan={POST_COLUMNS.length}
+            kind={statusFilter ? 'filtered' : 'empty'}
+            message={
+              statusFilter
+                ? 'آگهی‌ای با این وضعیت پیدا نشد.'
+                : 'هنوز آگهی‌ای ثبت نشده است.'
+            }
+            action={
+              statusFilter ? (
+                <button
+                  type="button"
+                  className="admin-link-btn"
+                  onClick={() => {
+                    setStatusFilter('');
+                    setPage(1);
+                  }}
+                >
+                  پاک کردن فیلتر
+                </button>
+              ) : undefined
+            }
+          />
+        )}
+      </AdminTable>
+
+      {!isLoading && !isError ? (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onChange={setPage}
+          className="admin-pagination"
+          label="صفحه‌بندی آگهی‌ها"
+        />
+      ) : null}
 
       {editingPost ? (
         <AdminPostEditModal

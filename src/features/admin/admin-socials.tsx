@@ -5,15 +5,27 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useDialog } from '@/components/ui/alert-dialog';
-import { Modal } from '@/components/ui/modal';
-import { ErrorState, Skeleton, Spinner } from '@/components/ui/states';
+import {
+  AdminActionButton,
+  EntityCell,
+  LtrText,
+  RowActions,
+} from '@/features/admin/admin-cells';
 import { useSocialMutations } from '@/features/admin/api';
+import { AdminFormModal } from '@/features/admin/admin-modal';
+import { AdminTable, TableState, type AdminTableColumn } from '@/features/admin/admin-table';
 import { socialSchema, type SocialValues } from '@/features/admin/schemas';
 import { validatePictureFile } from '@/features/post-creation/pictures';
 import { useSocials } from '@/features/socials/api';
 import { ApiError } from '@/lib/api/client';
 import { mediaUrl } from '@/lib/utils/media';
 import type { Social } from '@/types/api';
+
+const SOCIAL_COLUMNS: AdminTableColumn[] = [
+  { key: 'social', label: 'شبکه اجتماعی', className: 'admin-table__col--title' },
+  { key: 'link', label: 'نشانی' },
+  { key: 'actions', label: 'عملیات', className: 'admin-table__col--actions' },
+];
 
 function socialErrorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) {
@@ -71,7 +83,13 @@ function SocialForm({
   });
 
   return (
-    <form className="admin-form" onSubmit={onSubmit} noValidate>
+    <AdminFormModal
+      title={social ? 'ویرایش شبکه اجتماعی' : 'افزودن شبکه اجتماعی'}
+      onClose={onClose}
+      formId="admin-social-form"
+      pending={pending}
+    >
+      <form id="admin-social-form" className="admin-form" onSubmit={onSubmit} noValidate>
       <div className="register-group">
         <label className="register-label" htmlFor="social-name">
           نام
@@ -147,28 +165,24 @@ function SocialForm({
           </span>
         ) : null}
       </div>
-
-      <div className="admin-form__actions">
-        <button type="button" className="btn btn--outline" onClick={onClose} disabled={pending}>
-          انصراف
-        </button>
-        <button type="submit" className="btn btn--primary" disabled={pending}>
-          {pending ? <Spinner className="spinner--light" /> : 'تایید'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </AdminFormModal>
   );
 }
 
 export function AdminSocials() {
-  const { data: socials, isLoading, isError, refetch } = useSocials();
+  const { data: socials, isLoading, isError, isFetching, refetch } = useSocials();
   const mutations = useSocialMutations();
   const dialog = useDialog();
   const [form, setForm] = useState<{ social?: Social } | null>(null);
+  const items = socials ?? [];
+  const deletingId = mutations.remove.isPending ? mutations.remove.variables : null;
 
   const remove = async (social: Social) => {
+    if (mutations.remove.isPending) return;
     const confirmed = await dialog.confirm({
       title: `آیا از حذف «${social.name}» اطمینان دارید؟`,
+      message: 'این شبکه اجتماعی برای همیشه حذف می‌شود.',
       confirmLabel: 'بله، حذف کن',
       cancelLabel: 'خیر',
       tone: 'warning',
@@ -192,85 +206,75 @@ export function AdminSocials() {
         </button>
       </div>
 
-      {isLoading ? (
-        <div aria-hidden="true">
-          {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="skeleton--table-row" />
-          ))}
-        </div>
-      ) : isError ? (
-        <ErrorState message="دریافت شبکه‌های اجتماعی انجام نشد." onRetry={() => void refetch()} />
-      ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>تصویر</th>
-                <th>نام</th>
-                <th>نشانی</th>
-                <th>ویرایش</th>
-                <th>حذف</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(socials ?? []).map((social) => (
-                <tr key={social._id}>
-                  <td>
-                    <img
-                      src={mediaUrl(social.icon.path)}
-                      alt=""
-                      width={40}
-                      height={40}
-                      className="admin-table__thumb"
-                    />
-                  </td>
-                  <td>{social.name}</td>
-                  <td dir="ltr" className="admin-table__link">
-                    <a href={social.link} target="_blank" rel="noopener noreferrer">
-                      {social.link}
-                    </a>
-                  </td>
-                  <td>
-                    <button type="button" className="admin-action-btn" onClick={() => setForm({ social })}>
-                      ویرایش
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="admin-action-btn admin-action-btn--danger"
-                      onClick={() => void remove(social)}
-                      disabled={mutations.remove.isPending}
-                    >
-                      حذف
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {!socials?.length ? (
-                <tr>
-                  <td colSpan={5}>شبکه اجتماعی‌ای ثبت نشده است.</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <AdminTable
+        caption="فهرست شبکه‌های اجتماعی"
+        columns={SOCIAL_COLUMNS}
+        minWidth={640}
+        busy={isFetching}
+      >
+        {isLoading ? (
+          <TableState colSpan={SOCIAL_COLUMNS.length} kind="loading" rows={4} />
+        ) : isError ? (
+          <TableState
+            colSpan={SOCIAL_COLUMNS.length}
+            kind="error"
+            message="دریافت شبکه‌های اجتماعی انجام نشد."
+            onRetry={() => void refetch()}
+          />
+        ) : items.length ? (
+          items.map((social) => (
+            <tr key={social._id}>
+              <td>
+                <EntityCell
+                  title={social.name}
+                  titleTitle={social.name}
+                  image={{ src: social.icon.path, alt: '' }}
+                />
+              </td>
+              <td>
+                <LtrText truncate title={social.link}>
+                  <a href={social.link} target="_blank" rel="noopener noreferrer" title={social.link}>
+                    {social.link}
+                  </a>
+                </LtrText>
+              </td>
+              <td>
+                <RowActions label={`عملیات ${social.name}`}>
+                  <AdminActionButton
+                    aria-label={`ویرایش ${social.name}`}
+                    onClick={() => setForm({ social })}
+                  >
+                    ویرایش
+                  </AdminActionButton>
+                  <AdminActionButton
+                    danger
+                    aria-label={`حذف ${social.name}`}
+                    onClick={() => void remove(social)}
+                    pending={deletingId === social._id}
+                    disabled={mutations.remove.isPending}
+                  >
+                    حذف
+                  </AdminActionButton>
+                </RowActions>
+              </td>
+            </tr>
+          ))
+        ) : (
+          <TableState
+            colSpan={SOCIAL_COLUMNS.length}
+            kind="empty"
+            message="شبکه اجتماعی‌ای ثبت نشده است."
+          />
+        )}
+      </AdminTable>
 
       {form ? (
-        <Modal
-          open
+        <SocialForm
+          key={form.social?._id ?? 'new-social'}
+          social={form.social}
           onClose={() => setForm(null)}
-          title={form.social ? 'ویرایش شبکه اجتماعی' : 'افزودن شبکه اجتماعی'}
-          panelClassName="admin-modal-panel"
-        >
-          <SocialForm
-            key={form.social?._id ?? 'new-social'}
-            social={form.social}
-            onClose={() => setForm(null)}
-            onSaved={() => setForm(null)}
-          />
-        </Modal>
+          onSaved={() => setForm(null)}
+        />
       ) : null}
     </div>
   );

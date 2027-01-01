@@ -13,11 +13,32 @@ import {
 import Link from 'next/link';
 
 import { ErrorState, Skeleton } from '@/components/ui/states';
+import {
+  EntityCell,
+  IdentityBadge,
+  LtrText,
+  RoleBadge,
+  StatusBadge,
+} from '@/features/admin/admin-cells';
 import { useAdminDashboard, useAdminUsers } from '@/features/admin/api';
+import { AdminTable, TableState, type AdminTableColumn } from '@/features/admin/admin-table';
 import { useAuthStore } from '@/features/auth/store';
 import { getPost, useAllPosts } from '@/features/posts/api';
 import { formatNumber, postStatusMeta } from '@/lib/utils/format';
 import type { PostStatus } from '@/types/api';
+
+const LATEST_USER_COLUMNS: AdminTableColumn[] = [
+  { key: 'phone', label: 'شماره' },
+  { key: 'identity', label: 'هویت' },
+  { key: 'role', label: 'نقش' },
+];
+
+const LATEST_POST_COLUMNS: AdminTableColumn[] = [
+  { key: 'title', label: 'عنوان', className: 'admin-table__col--title' },
+  { key: 'user', label: 'کاربر' },
+  { key: 'category', label: 'دسته‌بندی' },
+  { key: 'status', label: 'وضعیت' },
+];
 
 function DashboardSkeleton() {
   return (
@@ -127,43 +148,45 @@ export function AdminDashboard() {
             <h2 id="latest-users-title">آخرین کاربران</h2>
             <Link href="/admin/users">مشاهده همه</Link>
           </div>
-          {users.isLoading ? (
-            <div className="admin-panel__loading" aria-hidden="true">
-              {Array.from({ length: 4 }, (_, index) => (
-                <Skeleton key={index} className="skeleton--table-row" />
-              ))}
-            </div>
-          ) : users.isError ? (
-            <ErrorState compact message="دریافت کاربران انجام نشد." onRetry={() => void users.refetch()} />
-          ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>شماره</th>
-                    <th>هویت</th>
-                    <th>نقش</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(users.data?.users ?? []).map((user) => (
-                    <tr key={user._id}>
-                      <td dir="ltr">{user.phone}</td>
-                      <td className={user.verified ? 'admin-text-success' : 'admin-text-danger'}>
-                        {user.verified ? 'تایید شده' : 'تایید نشده'}
-                      </td>
-                      <td>{user.role === 'ADMIN' ? 'ادمین' : 'کاربر'}</td>
-                    </tr>
-                  ))}
-                  {!users.data?.users.length ? (
-                    <tr>
-                      <td colSpan={3}>کاربری ثبت نشده است.</td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <AdminTable
+            compact
+            caption="آخرین کاربران"
+            columns={LATEST_USER_COLUMNS}
+            minWidth={420}
+            busy={users.isFetching}
+          >
+            {users.isLoading ? (
+              <TableState compact colSpan={LATEST_USER_COLUMNS.length} kind="loading" rows={4} />
+            ) : users.isError ? (
+              <TableState
+                colSpan={LATEST_USER_COLUMNS.length}
+                kind="error"
+                message="دریافت کاربران انجام نشد."
+                onRetry={() => void users.refetch()}
+              />
+            ) : users.data?.users.length ? (
+              users.data.users.map((user) => (
+                <tr key={user._id}>
+                  <td>
+                    <LtrText>{user.phone}</LtrText>
+                  </td>
+                  <td>
+                    <IdentityBadge verified={user.verified} />
+                  </td>
+                  <td>
+                    <RoleBadge role={user.role} />
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <TableState
+                compact
+                colSpan={LATEST_USER_COLUMNS.length}
+                kind="empty"
+                message="کاربری ثبت نشده است."
+              />
+            )}
+          </AdminTable>
         </section>
 
         <section className="admin-panel" aria-labelledby="latest-posts-title">
@@ -171,53 +194,75 @@ export function AdminDashboard() {
             <h2 id="latest-posts-title">آخرین آگهی‌ها</h2>
             <Link href="/admin/posts">مشاهده همه</Link>
           </div>
-          {posts.isLoading ? (
-            <div className="admin-panel__loading" aria-hidden="true">
-              {Array.from({ length: 4 }, (_, index) => (
-                <Skeleton key={index} className="skeleton--table-row" />
-              ))}
-            </div>
-          ) : posts.isError ? (
-            <ErrorState compact message="دریافت آگهی‌ها انجام نشد." onRetry={() => void posts.refetch()} />
-          ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>تیتر</th>
-                    <th>کاربر</th>
-                    <th>دسته‌بندی</th>
-                    <th>وضعیت</th>
+          <AdminTable
+            compact
+            caption="آخرین آگهی‌ها"
+            columns={LATEST_POST_COLUMNS}
+            minWidth={520}
+            busy={posts.isFetching}
+          >
+            {posts.isLoading ? (
+              <TableState compact colSpan={LATEST_POST_COLUMNS.length} kind="loading" rows={4} />
+            ) : posts.isError ? (
+              <TableState
+                colSpan={LATEST_POST_COLUMNS.length}
+                kind="error"
+                message="دریافت آگهی‌ها انجام نشد."
+                onRetry={() => void posts.refetch()}
+              />
+            ) : postItems.length ? (
+              postItems.map((post, index) => {
+                const detailQuery = postDetails[index];
+                const creator = detailQuery?.data?.creator;
+                return (
+                  <tr key={post._id}>
+                    <td>
+                      <EntityCell
+                        compact
+                        title={post.title}
+                        href={`/listings/${post._id}`}
+                        titleTitle={post.title}
+                        clampTitle
+                        image={{ src: post.pics?.[0]?.path, alt: '' }}
+                      />
+                    </td>
+                    <td>
+                      {detailQuery?.isLoading ? (
+                        <span className="admin-cell-muted">…</span>
+                      ) : detailQuery?.isError ? (
+                        <span className="admin-cell-error">
+                          <span>خطا</span>
+                          <button
+                            type="button"
+                            className="admin-link-btn"
+                            onClick={() => void detailQuery.refetch()}
+                            aria-label={`تلاش مجدد دریافت کاربر برای ${post.title}`}
+                          >
+                            تلاش مجدد
+                          </button>
+                        </span>
+                      ) : creator?.phone ? (
+                        <LtrText>{creator.phone}</LtrText>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>{post.category?.title || '—'}</td>
+                    <td>
+                      <StatusBadge status={post.status} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {postItems.map((post, index) => {
-                    const detail = postDetails[index]?.data;
-                    const status = postStatusMeta[post.status] ?? postStatusMeta.pending;
-                    return (
-                      <tr key={post._id}>
-                        <td>
-                          <Link className="admin-table__title-link" href="/admin/posts">
-                            {post.title}
-                          </Link>
-                        </td>
-                        <td dir="ltr">{detail?.creator?.phone ?? '—'}</td>
-                        <td>{post.category?.title ?? '—'}</td>
-                        <td>
-                          <span className={status.className}>{status.label}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {!postItems.length ? (
-                    <tr>
-                      <td colSpan={4}>آگهی‌ای ثبت نشده است.</td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-          )}
+                );
+              })
+            ) : (
+              <TableState
+                compact
+                colSpan={LATEST_POST_COLUMNS.length}
+                kind="empty"
+                message="آگهی‌ای ثبت نشده است."
+              />
+            )}
+          </AdminTable>
         </section>
       </div>
     </div>

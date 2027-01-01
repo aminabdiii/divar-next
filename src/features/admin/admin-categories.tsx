@@ -5,8 +5,18 @@ import { useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 
 import { useDialog } from '@/components/ui/alert-dialog';
-import { Modal } from '@/components/ui/modal';
-import { ErrorState, Skeleton, Spinner } from '@/components/ui/states';
+import {
+  AdminActionButton,
+  EntityCell,
+  LtrText,
+  RowActions,
+} from '@/features/admin/admin-cells';
+import { AdminFormModal } from '@/features/admin/admin-modal';
+import {
+  AdminTable,
+  TableState,
+  type AdminTableColumn,
+} from '@/features/admin/admin-table';
 import { useCatalogMutations, useSupportCategoryMutations } from '@/features/admin/api';
 import {
   categorySchema,
@@ -25,6 +35,19 @@ import { mediaUrl } from '@/lib/utils/media';
 import type { Category, SupportCategory } from '@/types/api';
 
 type FlatCategory = { category: Category; depth: number; parentTitle: string | null };
+
+const CATEGORY_COLUMNS: AdminTableColumn[] = [
+  { key: 'title', label: 'عنوان', className: 'admin-table__col--title' },
+  { key: 'slug', label: 'شناسه' },
+  { key: 'parent', label: 'والد' },
+  { key: 'actions', label: 'عملیات', className: 'admin-table__col--actions' },
+];
+
+const SUPPORT_CATEGORY_COLUMNS: AdminTableColumn[] = [
+  { key: 'category', label: 'دسته‌بندی', className: 'admin-table__col--title' },
+  { key: 'shortName', label: 'شناسه کوتاه' },
+  { key: 'actions', label: 'عملیات', className: 'admin-table__col--actions' },
+];
 
 function flattenTree(
   categories: Category[],
@@ -105,7 +128,14 @@ function RootCategoryForm({
   });
 
   return (
-    <form className="admin-form" onSubmit={onSubmit} noValidate>
+    <AdminFormModal
+      title={category ? 'ویرایش دسته اصلی' : 'افزودن دسته اصلی'}
+      onClose={onClose}
+      formId="root-category-form"
+      pending={pending}
+      wide
+    >
+      <form id="root-category-form" className="admin-form" onSubmit={onSubmit} noValidate>
       <div className="register-row">
         <div className="register-group">
           <label className="register-label" htmlFor="root-category-title">
@@ -240,15 +270,8 @@ function RootCategoryForm({
         ) : null}
       </div>
 
-      <div className="admin-form__actions">
-        <button type="button" className="btn btn--outline" onClick={onClose} disabled={pending}>
-          انصراف
-        </button>
-        <button type="submit" className="btn btn--primary" disabled={pending}>
-          {pending ? <Spinner className="spinner--light" /> : 'تایید'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </AdminFormModal>
   );
 }
 
@@ -315,7 +338,14 @@ function ChildCategoryForm({
   });
 
   return (
-    <form className="admin-form" onSubmit={onSubmit} noValidate>
+    <AdminFormModal
+      title={category ? 'ویرایش زیردسته' : 'افزودن زیردسته'}
+      onClose={onClose}
+      formId="child-category-form"
+      pending={pending}
+      wide
+    >
+      <form id="child-category-form" className="admin-form" onSubmit={onSubmit} noValidate>
       {!editing ? (
         <div className="register-group">
           <label className="register-label" htmlFor="child-category-parent">
@@ -438,15 +468,8 @@ function ChildCategoryForm({
         ) : null}
       </div>
 
-      <div className="admin-form__actions">
-        <button type="button" className="btn btn--outline" onClick={onClose} disabled={pending}>
-          انصراف
-        </button>
-        <button type="submit" className="btn btn--primary" disabled={pending}>
-          {pending ? <Spinner className="spinner--light" /> : 'تایید'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </AdminFormModal>
   );
 }
 
@@ -497,7 +520,13 @@ function SupportCategoryForm({
   });
 
   return (
-    <form className="admin-form" onSubmit={onSubmit} noValidate>
+    <AdminFormModal
+      title={category ? 'ویرایش دسته‌بندی مقاله' : 'افزودن دسته‌بندی مقاله'}
+      onClose={onClose}
+      formId="support-category-form"
+      pending={pending}
+    >
+      <form id="support-category-form" className="admin-form" onSubmit={onSubmit} noValidate>
       <div className="register-group">
         <label className="register-label" htmlFor="support-category-name">
           نام
@@ -574,15 +603,8 @@ function SupportCategoryForm({
         ) : null}
       </div>
 
-      <div className="admin-form__actions">
-        <button type="button" className="btn btn--outline" onClick={onClose} disabled={pending}>
-          انصراف
-        </button>
-        <button type="submit" className="btn btn--primary" disabled={pending}>
-          {pending ? <Spinner className="spinner--light" /> : 'تایید'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </AdminFormModal>
   );
 }
 
@@ -591,12 +613,14 @@ export function AdminCategories() {
     data: categories,
     isLoading: categoriesLoading,
     isError: categoriesError,
+    isFetching: categoriesFetching,
     refetch: refetchCategories,
   } = useCategories();
   const {
     data: supportCategories,
     isLoading: supportLoading,
     isError: supportError,
+    isFetching: supportFetching,
     refetch: refetchSupport,
   } = useSupportCategories();
   const mutations = useCatalogMutations();
@@ -611,6 +635,7 @@ export function AdminCategories() {
   const [supportForm, setSupportForm] = useState<{ category?: SupportCategory } | null>(null);
 
   const flat = flattenTree(categories ?? []);
+  const supportItems = supportCategories ?? [];
   const parentOptions = flat
     .filter((item) => item.depth < 2)
     .map((item) => ({
@@ -618,9 +643,24 @@ export function AdminCategories() {
       label: `${'— '.repeat(item.depth)}${item.category.title}`,
     }));
 
+  const deletingCategoryId = mutations.deleteRoot.isPending
+    ? mutations.deleteRoot.variables
+    : mutations.deleteChild.isPending
+      ? mutations.deleteChild.variables
+      : null;
+  const deletingSupportId = supportMutations.remove.isPending
+    ? supportMutations.remove.variables
+    : null;
+  const categoryDeletePending =
+    mutations.deleteRoot.isPending || mutations.deleteChild.isPending;
+  const supportDeletePending = supportMutations.remove.isPending;
+
   const removeCategory = async (item: FlatCategory) => {
+    if (categoryDeletePending) return;
+    const location = item.parentTitle ? ` در «${item.parentTitle}»` : ' (دسته اصلی)';
     const confirmed = await dialog.confirm({
-      title: `آیا از حذف دسته‌بندی «${item.category.title}» اطمینان دارید؟`,
+      title: `آیا از حذف دسته‌بندی «${item.category.title}»${location} اطمینان دارید؟`,
+      message: 'این دسته‌بندی برای همیشه حذف می‌شود.',
       confirmLabel: 'بله، حذف کن',
       cancelLabel: 'خیر',
       tone: 'warning',
@@ -637,8 +677,10 @@ export function AdminCategories() {
   };
 
   const removeSupportCategory = async (category: SupportCategory) => {
+    if (supportDeletePending) return;
     const confirmed = await dialog.confirm({
       title: `آیا از حذف دسته‌بندی مقاله «${category.name}» اطمینان دارید؟`,
+      message: 'این دسته‌بندی مقاله برای همیشه حذف می‌شود.',
       confirmLabel: 'بله، حذف کن',
       cancelLabel: 'خیر',
       tone: 'warning',
@@ -662,78 +704,80 @@ export function AdminCategories() {
         </button>
       </div>
 
-      {categoriesLoading ? (
-        <div aria-hidden="true">
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="skeleton--table-row" />
-          ))}
-        </div>
-      ) : categoriesError ? (
-        <ErrorState message="دریافت دسته‌بندی‌ها انجام نشد." onRetry={() => void refetchCategories()} />
-      ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>عنوان</th>
-                <th>شناسه</th>
-                <th>والد</th>
-                <th>عملیات</th>
+      <AdminTable
+        caption="دسته‌بندی‌های آگهی"
+        columns={CATEGORY_COLUMNS}
+        minWidth={720}
+        busy={categoriesFetching}
+      >
+        {categoriesLoading ? (
+          <TableState colSpan={CATEGORY_COLUMNS.length} kind="loading" rows={5} />
+        ) : categoriesError ? (
+          <TableState
+            colSpan={CATEGORY_COLUMNS.length}
+            kind="error"
+            message="دریافت دسته‌بندی‌ها انجام نشد."
+            onRetry={() => void refetchCategories()}
+          />
+        ) : flat.length ? (
+          flat.map((item) => {
+            const parentLabel = item.parentTitle ? ` در ${item.parentTitle}` : '';
+            return (
+              <tr key={item.category._id}>
+                <td>
+                  <span
+                    className="admin-tree-label"
+                    style={{ marginInlineStart: `${item.depth * 18}px` }}
+                  >
+                    {item.category.title}
+                  </span>
+                </td>
+                <td>
+                  <LtrText>{item.category.slug}</LtrText>
+                </td>
+                <td>{item.parentTitle || '—'}</td>
+                <td>
+                  <RowActions label={`عملیات ${item.category.title}${parentLabel}`}>
+                    {item.depth < 2 ? (
+                      <AdminActionButton
+                        aria-label={`افزودن زیردسته برای ${item.category.title}`}
+                        onClick={() => setChildForm({ defaultParentId: item.category._id })}
+                      >
+                        افزودن زیردسته
+                      </AdminActionButton>
+                    ) : null}
+                    <AdminActionButton
+                      aria-label={`ویرایش ${item.category.title}${parentLabel}`}
+                      onClick={() =>
+                        item.depth === 0
+                          ? setRootForm({ category: item.category })
+                          : setChildForm({ category: item.category })
+                      }
+                    >
+                      ویرایش
+                    </AdminActionButton>
+                    <AdminActionButton
+                      danger
+                      aria-label={`حذف ${item.category.title}${parentLabel}`}
+                      onClick={() => void removeCategory(item)}
+                      pending={deletingCategoryId === item.category._id}
+                      disabled={categoryDeletePending}
+                    >
+                      حذف
+                    </AdminActionButton>
+                  </RowActions>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {flat.map((item) => (
-                <tr key={item.category._id}>
-                  <td>
-                    <span style={{ paddingRight: item.depth * 20 }} className="admin-tree-label">
-                      {item.category.title}
-                    </span>
-                  </td>
-                  <td dir="ltr">{item.category.slug}</td>
-                  <td>{item.parentTitle ?? '—'}</td>
-                  <td>
-                    <div className="admin-row-actions">
-                      {item.depth < 2 ? (
-                        <button
-                          type="button"
-                          className="admin-action-btn"
-                          onClick={() => setChildForm({ defaultParentId: item.category._id })}
-                        >
-                          افزودن زیردسته
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="admin-action-btn"
-                        onClick={() =>
-                          item.depth === 0
-                            ? setRootForm({ category: item.category })
-                            : setChildForm({ category: item.category })
-                        }
-                      >
-                        ویرایش
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-action-btn admin-action-btn--danger"
-                        onClick={() => void removeCategory(item)}
-                        disabled={mutations.deleteRoot.isPending || mutations.deleteChild.isPending}
-                      >
-                        حذف
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {!flat.length ? (
-                <tr>
-                  <td colSpan={4}>دسته‌بندی‌ای ثبت نشده است.</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      )}
+            );
+          })
+        ) : (
+          <TableState
+            colSpan={CATEGORY_COLUMNS.length}
+            kind="empty"
+            message="دسته‌بندی‌ای ثبت نشده است."
+          />
+        )}
+      </AdminTable>
 
       <div className="admin-page-head admin-page-head--section">
         <h2 className="admin-page-title">دسته‌بندی‌های مقالات</h2>
@@ -742,119 +786,91 @@ export function AdminCategories() {
         </button>
       </div>
 
-      {supportLoading ? (
-        <div aria-hidden="true">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="skeleton--table-row" />
-          ))}
-        </div>
-      ) : supportError ? (
-        <ErrorState message="دریافت دسته‌بندی‌های مقالات انجام نشد." onRetry={() => void refetchSupport()} />
-      ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>تصویر</th>
-                <th>نام</th>
-                <th>شناسه کوتاه</th>
-                <th>ویرایش</th>
-                <th>حذف</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(supportCategories ?? []).map((category) => (
-                <tr key={category._id}>
-                  <td>
-                    <img
-                      src={mediaUrl(category.pic.path)}
-                      alt=""
-                      width={48}
-                      height={48}
-                      className="admin-table__thumb"
-                    />
-                  </td>
-                  <td>{category.name}</td>
-                  <td dir="ltr">{category.shortName}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="admin-action-btn"
-                      onClick={() => setSupportForm({ category })}
-                    >
-                      ویرایش
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="admin-action-btn admin-action-btn--danger"
-                      onClick={() => void removeSupportCategory(category)}
-                      disabled={supportMutations.remove.isPending}
-                    >
-                      حذف
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {!supportCategories?.length ? (
-                <tr>
-                  <td colSpan={5}>دسته‌بندی مقاله‌ای ثبت نشده است.</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <AdminTable
+        caption="دسته‌بندی‌های مقالات"
+        columns={SUPPORT_CATEGORY_COLUMNS}
+        minWidth={620}
+        busy={supportFetching}
+      >
+        {supportLoading ? (
+          <TableState colSpan={SUPPORT_CATEGORY_COLUMNS.length} kind="loading" rows={3} />
+        ) : supportError ? (
+          <TableState
+            colSpan={SUPPORT_CATEGORY_COLUMNS.length}
+            kind="error"
+            message="دریافت دسته‌بندی‌های مقالات انجام نشد."
+            onRetry={() => void refetchSupport()}
+          />
+        ) : supportItems.length ? (
+          supportItems.map((category) => (
+            <tr key={category._id}>
+              <td>
+                <EntityCell
+                  title={category.name}
+                  titleTitle={category.name}
+                  image={{ src: category.pic.path, alt: '' }}
+                />
+              </td>
+              <td>
+                <LtrText>{category.shortName}</LtrText>
+              </td>
+              <td>
+                <RowActions label={`عملیات ${category.name}`}>
+                  <AdminActionButton
+                    aria-label={`ویرایش ${category.name}`}
+                    onClick={() => setSupportForm({ category })}
+                  >
+                    ویرایش
+                  </AdminActionButton>
+                  <AdminActionButton
+                    danger
+                    aria-label={`حذف ${category.name}`}
+                    onClick={() => void removeSupportCategory(category)}
+                    pending={deletingSupportId === category._id}
+                    disabled={supportDeletePending}
+                  >
+                    حذف
+                  </AdminActionButton>
+                </RowActions>
+              </td>
+            </tr>
+          ))
+        ) : (
+          <TableState
+            colSpan={SUPPORT_CATEGORY_COLUMNS.length}
+            kind="empty"
+            message="دسته‌بندی مقاله‌ای ثبت نشده است."
+          />
+        )}
+      </AdminTable>
 
       {rootForm ? (
-        <Modal
-          open
+        <RootCategoryForm
+          key={rootForm.category?._id ?? 'new-root'}
+          category={rootForm.category}
           onClose={() => setRootForm(null)}
-          title={rootForm.category ? 'ویرایش دسته اصلی' : 'افزودن دسته اصلی'}
-          panelClassName="admin-modal-panel admin-modal-panel--wide"
-        >
-          <RootCategoryForm
-            key={rootForm.category?._id ?? 'new-root'}
-            category={rootForm.category}
-            onClose={() => setRootForm(null)}
-            onSaved={() => setRootForm(null)}
-          />
-        </Modal>
+          onSaved={() => setRootForm(null)}
+        />
       ) : null}
 
       {childForm ? (
-        <Modal
-          open
+        <ChildCategoryForm
+          key={childForm.category?._id ?? `new-child-${childForm.defaultParentId ?? ''}`}
+          category={childForm.category}
+          defaultParentId={childForm.defaultParentId}
+          parentOptions={parentOptions}
           onClose={() => setChildForm(null)}
-          title={childForm.category ? 'ویرایش زیردسته' : 'افزودن زیردسته'}
-          panelClassName="admin-modal-panel admin-modal-panel--wide"
-        >
-          <ChildCategoryForm
-            key={childForm.category?._id ?? `new-child-${childForm.defaultParentId ?? ''}`}
-            category={childForm.category}
-            defaultParentId={childForm.defaultParentId}
-            parentOptions={parentOptions}
-            onClose={() => setChildForm(null)}
-            onSaved={() => setChildForm(null)}
-          />
-        </Modal>
+          onSaved={() => setChildForm(null)}
+        />
       ) : null}
 
       {supportForm ? (
-        <Modal
-          open
+        <SupportCategoryForm
+          key={supportForm.category?._id ?? 'new-support'}
+          category={supportForm.category}
           onClose={() => setSupportForm(null)}
-          title={supportForm.category ? 'ویرایش دسته‌بندی مقاله' : 'افزودن دسته‌بندی مقاله'}
-          panelClassName="admin-modal-panel"
-        >
-          <SupportCategoryForm
-            key={supportForm.category?._id ?? 'new-support'}
-            category={supportForm.category}
-            onClose={() => setSupportForm(null)}
-            onSaved={() => setSupportForm(null)}
-          />
-        </Modal>
+          onSaved={() => setSupportForm(null)}
+        />
       ) : null}
     </div>
   );
